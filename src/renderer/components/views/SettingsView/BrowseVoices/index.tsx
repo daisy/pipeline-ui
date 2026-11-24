@@ -5,7 +5,11 @@ import { voicesTransliterations } from './voiceTransliterations'
 import { PauseIcon, PlayIcon, X } from 'renderer/components/Widgets/SvgIcons'
 import { formatGenderAgePart, parseGenderAge } from 'shared/utils'
 import { DefaultVoiceTableThreshold } from 'shared/types'
-import { fetchVoicePreviewObjectUrl } from '../voicePreview'
+import {
+    fetchVoicePreviewObjectUrl,
+    logVoicePreviewAudioInfo,
+} from '../voicePreview'
+import { info } from 'electron-log'
 
 export function BrowseVoices({
     availableVoices,
@@ -48,6 +52,21 @@ export function BrowseVoices({
     const nameSearchInputRef = useRef<HTMLInputElement>(null)
     const previewAudioRef = useRef<HTMLAudioElement>(null)
     const previewAudioObjectUrlRef = useRef<string | null>(null)
+    // Timing diagnostics for slow previews, logged relative to the click.
+    const previewTimingRef = useRef<{
+        label: string
+        start: number
+        playingLogged: boolean
+    } | null>(null)
+    const logPreviewTiming = (step: string) => {
+        const t = previewTimingRef.current
+        if (!t) return
+        info(
+            `VOICE_PREVIEW_TIMING: ${t.label} ${step} +${Math.round(
+                performance.now() - t.start
+            )}ms`
+        )
+    }
     const noAgeValue = 'none'
     const voiceTableThresholdMax = Math.max(1, availableVoices.length)
     const clampVoiceTableThreshold = (value: string | number) =>
@@ -397,9 +416,18 @@ export function BrowseVoices({
         }
         audio.pause()
         clearPreviewAudioObjectUrl()
+        const timing = {
+            label: `${voice.engine}/${voice.name}`,
+            start: performance.now(),
+            playingLogged: false,
+        }
+        previewTimingRef.current = timing
+        logPreviewTiming('clicked')
         setLoadingPreviewKey(key)
         const objectUrl = await fetchVoicePreviewObjectUrl(previewUrl)
         setLoadingPreviewKey(null)
+        logPreviewTiming(objectUrl ? 'audio received' : 'fetch failed')
+        if (objectUrl) logVoicePreviewAudioInfo(timing.label, objectUrl)
         if (!objectUrl) {
             console.error(
                 'toggleVoicePreview: failed to fetch preview audio for',
@@ -412,9 +440,12 @@ export function BrowseVoices({
         audio.src = objectUrl
         audio.load()
         try {
+            logPreviewTiming('play() called')
             await audio.play()
+            logPreviewTiming('play() resolved')
             setPlayingPreviewKey(key)
-        } catch {
+        } catch (e) {
+            logPreviewTiming(`play() failed: ${e}`)
             stopPreview()
         }
     }
@@ -765,7 +796,30 @@ export function BrowseVoices({
                         })}
                     </tbody>
                 </table>
-                <audio ref={previewAudioRef} onEnded={stopPreview} />
+                <audio
+                    ref={previewAudioRef}
+                    onPlaying={() => logPreviewTiming('playing event')}
+                    onTimeUpdate={(e) => {
+                        // first sign the playback clock is moving
+                        const t = previewTimingRef.current
+                        if (
+                            t &&
+                            !t.playingLogged &&
+                            e.currentTarget.currentTime > 0
+                        ) {
+                            t.playingLogged = true
+                            logPreviewTiming(
+                                `playback advancing (at ${Math.round(
+                                    e.currentTarget.currentTime * 1000
+                                )}ms of audio)`
+                            )
+                        }
+                    }}
+                    onEnded={() => {
+                        logPreviewTiming('ended')
+                        stopPreview()
+                    }}
+                />
             </div>
         </>
     )

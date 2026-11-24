@@ -1,4 +1,5 @@
 import { WindowRouter, Route } from './modules'
+import { useParams } from 'react-router-dom'
 
 import {
     MainScreen,
@@ -6,6 +7,16 @@ import {
     SettingsScreen,
     SettingsMenuItem,
 } from 'renderer/screens'
+
+function TtsEngineSettingsScreen() {
+    const { engineId } = useParams()
+    return (
+        <SettingsScreen
+            selectedItem={SettingsMenuItem.TTSEngine}
+            engineId={engineId}
+        />
+    )
+}
 
 export function AppRoutes() {
     return (
@@ -37,6 +48,10 @@ export function AppRoutes() {
                                 }
                             />
                         ))}
+                        <Route
+                            path={`${SettingsMenuItem.TTSEngine}/:engineId`}
+                            element={<TtsEngineSettingsScreen />}
+                        />
                     </>
                 ),
             }}

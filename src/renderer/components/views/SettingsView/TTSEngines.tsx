@@ -4,7 +4,8 @@ import { useWindowStore } from 'renderer/store'
 import { setProperties } from 'shared/data/slices/pipeline'
 import { KeyValue, PipelineStatus } from 'shared/types'
 
-const enginePropertyKeys = [
+// Credential properties, entered by the user to connect a cloud engine
+export const enginePropertyKeys = [
     'org.daisy.pipeline.tts.azure.key',
     'org.daisy.pipeline.tts.azure.region',
     'org.daisy.pipeline.tts.google.apikey',
@@ -12,7 +13,8 @@ const enginePropertyKeys = [
     'org.daisy.pipeline.tts.aws.secretkey',
     'org.daisy.pipeline.tts.aws.region',
 ]
-const engineIds = [
+// Engines that need credentials before they can be used
+export const cloudEngineIds = [
     'org.daisy.pipeline.tts.azure',
     'org.daisy.pipeline.tts.google',
     'org.daisy.pipeline.tts.aws',
@@ -30,12 +32,16 @@ export function TTSEngines({
     ttsEngineProperties,
     ttsEnginesConnected,
     disabled = false,
+    onlyEngine,
     onChangeTtsEngineProperties,
     onChangeTtsEngineConnected,
 }: {
     ttsEngineProperties: Array<KeyValue>
     ttsEnginesConnected: Object
     disabled?: boolean
+    // Full engine id (e.g. 'org.daisy.pipeline.tts.google'): show only the
+    // connection form of that engine, without the engine heading
+    onlyEngine?: string
     onChangeTtsEngineProperties: (props: Array<KeyValue>) => void
     onChangeTtsEngineConnected: (
         engineId: string,
@@ -44,6 +50,7 @@ export function TTSEngines({
     ) => void
 }) {
     const { pipeline } = useWindowStore()
+    const engineIds = onlyEngine ? [onlyEngine] : cloudEngineIds
     // Clone array and objects in it to avoid updating the oriiginal props
     const [engineProperties, setEngineProperties] = useState<
         Array<{ key: string; value: string }>
@@ -275,10 +282,12 @@ export function TTSEngines({
 
     return (
         <div className={`tts-engines${isStartingUp ? ' starting-up' : ''}`}>
-            <p>
-                After configuring these engines with the required credentials,
-                they will be available under 'Voices'.
-            </p>
+            {!onlyEngine && (
+                <p>
+                    After configuring these engines with the required
+                    credentials, they will be available under 'Voices'.
+                </p>
+            )}
             {engineNotReady && (
                 <p className="startup-status">Starting Pipeline engine...</p>
             )}
@@ -288,7 +297,7 @@ export function TTSEngines({
             <ul>
                 {engineIds.map((engineId, idx) => (
                     <li key={engineId + '-' + idx}>
-                        <h2>{getEngineLabel(engineId)}</h2>
+                        {!onlyEngine && <h2>{getEngineLabel(engineId)}</h2>}
                         {enginePropertyKeys
                             .filter((propkey) => propkey.includes(engineId))
                             .map((propkey, idx) => (

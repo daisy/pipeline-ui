@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useWindowStore } from 'renderer/store'
 import {
     ApplicationSettings,
@@ -11,7 +11,11 @@ import {
     setVoiceTableThreshold,
 } from 'shared/data/slices/settings'
 //@ts-ignore
-import { TTSEngines } from './TTSEngines'
+import { TTSEngines, cloudEngineIds } from './TTSEngines'
+//@ts-ignore
+import { TTSEngineSettings } from './TTSEngineSettings'
+//@ts-ignore
+import { TTSEnginesOverview } from './TTSEnginesOverview'
 //@ts-ignore
 import { MoreTTSOptions } from './MoreTTSOptions'
 //@ts-ignore
@@ -19,7 +23,6 @@ import { BrowseVoices } from './BrowseVoices'
 //@ts-ignore
 import { PreferredVoices } from './PreferredVoices'
 import { ID } from 'renderer/utils'
-import { TabList } from 'renderer/components/Widgets/TabList'
 //@ts-ignore
 import { General } from './General'
 //@ts-ignore
@@ -30,18 +33,23 @@ import { AiEngines } from './AiEngines'
 import packageJson from '../../../../../package.json'
 import { EngineStatusIcon } from 'renderer/components/Widgets/SvgIcons'
 // @ts-ignore
-import { ExternalServices } from './ExternalServices'
-// @ts-ignore
 import { Engine } from './Engine'
 
 const { App } = window
 
-import { SettingsMenuItem, SettingsMenuItems } from './types'
-export { SettingsMenuItem, SettingsMenuItems }
+import {
+    SettingsMenuItem,
+    SettingsMenuItems,
+    ttsEngineFallbackNames,
+    ttsEngineSection,
+} from './types'
+export { SettingsMenuItem, SettingsMenuItems, ttsEngineSection }
 type VoiceFilter = { id: string; value: string }
 
 type SettingsViewProps = {
     selectedItem?: SettingsMenuItem
+    // TTS engine key, when selectedItem is SettingsMenuItem.TTSEngine
+    engineId?: string
     title?: string
 }
 
@@ -94,13 +102,22 @@ export function SettingsView(
         !BUILD_ENABLE_EXTERNAL_ENGINE ||
         settings.engineMode !== 'external' ||
         (pipeline.clientCapability?.canUseAdminEndpoints ?? false)
-    const selectedSection =
+    let selectedSection: string = requestedSection
+    if (
         !BUILD_ENABLE_EXTERNAL_ENGINE &&
         requestedSection === SettingsMenuItem.Engine
-            ? SettingsMenuItem.General
-            : requestedSection
+    ) {
+        selectedSection = SettingsMenuItem.General
+    } else if (requestedSection === SettingsMenuItem.ExternalServices) {
+        // legacy route (e.g. the 'external-services' command line option)
+        selectedSection = SettingsMenuItem.TTSEngines
+    } else if (requestedSection === SettingsMenuItem.TTSEngine) {
+        selectedSection = props.engineId
+            ? ttsEngineSection(props.engineId)
+            : SettingsMenuItem.TTSEngines
+    }
     const adminSettingsDisabled = !canUseAdminEndpoints
-    const setSelectedSection = (section: SettingsMenuItem) => {
+    const setSelectedSection = (section: string) => {
         // see the routes/index.tsx for the corresponding hash router
         window.location.hash = '#/settings' + section
     }
@@ -212,7 +229,28 @@ export function SettingsView(
     let engineVersion = pipeline.alive?.version
     let engineStatus = { status: pipeline.status, address }
 
-    let tabItems = [
+    // All engines known to the pipeline engine, plus the cloud engines
+    // (which can be configured even if the engine doesn't list them yet)
+    const ttsEngineKeys = Array.from(
+        new Set([
+            ...cloudEngineIds.map((id) => id.split('.').slice(-1)[0]),
+            ...Object.keys(pipeline.ttsEnginesStates ?? {}),
+        ])
+    ).sort((a, b) =>
+        (pipeline.ttsEnginesStates?.[a]?.name ?? a).localeCompare(
+            pipeline.ttsEnginesStates?.[b]?.name ?? b
+        )
+    )
+
+    // Sidebar entries. Entries with children are shown as nested lists;
+    // an entry without a section (e.g. "Text-to-speech") only groups others.
+    type NavItem = {
+        label: string
+        section?: string
+        markup?: React.ReactNode
+        children?: NavItem[]
+    }
+    let navItems: NavItem[] = [
         {
             label: 'General',
             section: SettingsMenuItem.General,
@@ -233,120 +271,268 @@ export function SettingsView(
               ]
             : []),
         {
-            label: 'External Services',
-            section: SettingsMenuItem.ExternalServices,
-            markup: (
-                <ExternalServices
-                    newSettings={newSettings}
-                    disabled={adminSettingsDisabled}
-                    onChangeTtsEngineProperties={onTtsEnginePropertiesChange}
-                    onChangeTtsEngineConnected={onTtsEngineConnectedChange}
-                />
-            ),
+            label: 'Text-to-speech',
+            children: [
+                {
+                    label: 'Engines',
+                    section: SettingsMenuItem.TTSEngines,
+                    markup: (
+                        <TTSEnginesOverview
+                            engineKeys={ttsEngineKeys}
+                            onSelectSection={setSelectedSection}
+                        />
+                    ),
+                    children: ttsEngineKeys.map((engineKey) => ({
+                        label:
+                            pipeline.ttsEnginesStates?.[engineKey]?.name ??
+                            ttsEngineFallbackNames[engineKey] ??
+                            engineKey,
+                        section: ttsEngineSection(engineKey),
+                        markup: (
+                            <TTSEngineSettings
+                                key={engineKey}
+                                engineKey={engineKey}
+                                ttsEngineProperties={
+                                    newSettings.ttsConfig.ttsEngineProperties
+                                }
+                                ttsEnginesConnected={
+                                    newSettings.ttsConfig.ttsEnginesConnected
+                                }
+                                disabled={adminSettingsDisabled}
+                                onChangeTtsEngineProperties={
+                                    onTtsEnginePropertiesChange
+                                }
+                                onChangeTtsEngineConnected={
+                                    onTtsEngineConnectedChange
+                                }
+                            />
+                        ),
+                    })),
+                },
+                {
+                    label: 'Options',
+                    section: SettingsMenuItem.TTSMoreOptions,
+                    markup: (
+                        <MoreTTSOptions
+                            ttsEngineProperties={
+                                newSettings.ttsConfig.ttsEngineProperties
+                            }
+                            ttsEnginesStates={pipeline.ttsEnginesStates}
+                            disabled={adminSettingsDisabled}
+                            onChangeTtsEngineProperties={
+                                onTtsEnginePropertiesChange
+                            }
+                        />
+                    ),
+                },
+                {
+                    label: 'Browse Voices',
+                    section: SettingsMenuItem.TTSBrowseVoices,
+                    markup: pipeline.ttsVoices ? (
+                        <BrowseVoices
+                            availableVoices={pipeline.ttsVoices}
+                            userPreferredVoices={
+                                newSettings.ttsConfig.preferredVoices
+                            }
+                            onChangePreferredVoices={
+                                onTtsVoicesPreferenceChange
+                            }
+                            ttsEnginesStates={pipeline.ttsEnginesStates}
+                            onChangeVoiceFilters={onTtsVoiceFiltersChange}
+                            voiceFilters={voiceFilters}
+                            voiceTableThreshold={
+                                newSettings.voiceTableThreshold
+                            }
+                            onChangeVoiceTableThreshold={
+                                onVoiceTableThresholdChange
+                            }
+                        />
+                    ) : (
+                        <p>Loading voices...</p>
+                    ),
+                },
+                {
+                    label: 'Preferred Voices',
+                    section: SettingsMenuItem.TTSPreferredVoices,
+                    markup: pipeline.ttsVoices ? (
+                        <PreferredVoices
+                            ttsEnginesStates={pipeline.ttsEnginesStates}
+                            ttsVoices={pipeline.ttsVoices}
+                            userPreferredVoices={
+                                newSettings.ttsConfig.preferredVoices
+                            }
+                            userDefaultVoices={
+                                newSettings.ttsConfig.defaultVoices
+                            }
+                            onChangePreferredVoices={
+                                onTtsVoicesPreferenceChange
+                            }
+                            onChangeDefaultVoices={onTtsVoicesDefaultsChange}
+                            onChangePreferredAndDefaultVoices={
+                                onTtsVoicesPreferredAndDefaultChange
+                            }
+                            onSelectSection={setSelectedSection}
+                        />
+                    ) : (
+                        <p>Loading voices...</p>
+                    ),
+                },
+            ],
         },
-        {
-            label: 'Browse Voices',
-            section: SettingsMenuItem.TTSBrowseVoices,
-            markup: pipeline.ttsVoices ? (
-                <BrowseVoices
-                    availableVoices={pipeline.ttsVoices}
-                    userPreferredVoices={newSettings.ttsConfig.preferredVoices}
-                    onChangePreferredVoices={onTtsVoicesPreferenceChange}
-                    ttsEnginesStates={pipeline.ttsEnginesStates}
-                    onChangeVoiceFilters={onTtsVoiceFiltersChange}
-                    voiceFilters={voiceFilters}
-                    voiceTableThreshold={newSettings.voiceTableThreshold}
-                    onChangeVoiceTableThreshold={onVoiceTableThresholdChange}
-                />
-            ) : (
-                <p>Loading voices...</p>
-            ),
-        },
-        {
-            label: 'Preferred Voices',
-            section: SettingsMenuItem.TTSPreferredVoices,
-            markup: pipeline.ttsVoices ? (
-                <PreferredVoices
-                    ttsEnginesStates={pipeline.ttsEnginesStates}
-                    ttsVoices={pipeline.ttsVoices}
-                    userPreferredVoices={newSettings.ttsConfig.preferredVoices}
-                    userDefaultVoices={newSettings.ttsConfig.defaultVoices}
-                    onChangePreferredVoices={onTtsVoicesPreferenceChange}
-                    onChangeDefaultVoices={onTtsVoicesDefaultsChange}
-                    onChangePreferredAndDefaultVoices={
-                        onTtsVoicesPreferredAndDefaultChange
-                    }
-                    onSelectSection={setSelectedSection}
-                />
-            ) : (
-                <p>Loading voices...</p>
-            ),
-        },
-        {
-            label: 'More TTS Options',
-            section: SettingsMenuItem.TTSMoreOptions,
-            markup: (
-                <MoreTTSOptions
-                    ttsEngineProperties={
-                        newSettings.ttsConfig.ttsEngineProperties
-                    }
-                    ttsEnginesStates={pipeline.ttsEnginesStates}
-                    disabled={adminSettingsDisabled}
-                    onChangeTtsEngineProperties={onTtsEnginePropertiesChange}
-                />
-            ),
-        },
+        ...(BUILD_ENABLE_OCR
+            ? [
+                  {
+                      label: 'OCR',
+                      section: SettingsMenuItem.OCR,
+                      markup: (
+                          <>
+                              <h2>OCR</h2>
+                              <AiEngines disabled={adminSettingsDisabled} />
+                          </>
+                      ),
+                  },
+              ]
+            : []),
     ]
-    let setFocus = (id) => document.getElementById(id)?.focus()
-    let onKeyDown = (e) => {
-        let selIdx = tabItems.findIndex(
-            (item) => item.section == selectedSection
+
+    // Pages in sidebar order (for lookup and keyboard navigation)
+    const pages: NavItem[] = []
+    const collectPages = (items: NavItem[]) =>
+        items.forEach((item) => {
+            if (item.section) pages.push(item)
+            if (item.children) collectPages(item.children)
+        })
+    collectPages(navItems)
+
+    // Fall back to the engines overview for an engine that doesn't exist (anymore)
+    const selectedItem =
+        pages.find((item) => item.section == selectedSection) ??
+        pages.find((item) => item.section == SettingsMenuItem.TTSEngines)
+    const navId = (item: NavItem) => `${ID(pages.indexOf(item))}-nav`
+    const panelId = 'settings-panel'
+
+    // Groups in the sidebar can be collapsed (keyed by label)
+    const [collapsed, setCollapsed] = useState<string[]>([])
+    const toggleGroup = (label: string) =>
+        setCollapsed((c) =>
+            c.includes(label) ? c.filter((l) => l != label) : [...c, label]
         )
-        switch (e.key) {
-            case 'ArrowDown':
-                if (selIdx >= tabItems.length - 1 || selIdx < 0) {
-                    setSelectedSection(tabItems[0].section)
-                    setFocus(`${ID(0)}-tab`)
-                } else {
-                    setSelectedSection(tabItems[selIdx + 1].section)
-                    setFocus(`${ID(selIdx + 1)}-tab`)
-                }
-                break
-            case 'ArrowUp':
-                if (selIdx <= 0 || selIdx > tabItems.length) {
-                    setSelectedSection(tabItems[tabItems.length - 1].section)
-                    setFocus(`${ID(tabItems.length - 1)}-tab`)
-                } else {
-                    setSelectedSection(tabItems[selIdx - 1].section)
-                    setFocus(`${ID(selIdx - 1)}-tab`)
-                }
-                break
+    // Groups containing the current page
+    const ancestorsOf = (
+        target: NavItem,
+        items: NavItem[] = navItems
+    ): string[] | null => {
+        for (const item of items) {
+            if (item == target) return []
+            if (item.children) {
+                const path = ancestorsOf(target, item.children)
+                if (path) return [item.label, ...path]
+            }
         }
+        return null
+    }
+    // Make sure the current page is visible when it changes
+    useEffect(() => {
+        const ancestors = ancestorsOf(selectedItem) ?? []
+        setCollapsed((c) => c.filter((l) => !ancestors.includes(l)))
+    }, [selectedSection])
+
+    // Up/Down arrows move the focus between the sidebar entries
+    let onNavKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key != 'ArrowDown' && e.key != 'ArrowUp') return
+        const entries = Array.from(
+            (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
+                'a, button'
+            )
+        )
+        const idx = entries.indexOf(document.activeElement as HTMLElement)
+        const next =
+            e.key == 'ArrowDown'
+                ? entries[(idx + 1) % entries.length]
+                : entries[(idx - 1 + entries.length) % entries.length]
+        e.preventDefault()
+        next?.focus()
     }
 
-    let getSelectedItem = () =>
-        tabItems.find((item) => item.section == selectedSection)
+    const renderNavItems = (items: NavItem[], level: number, id?: string) => (
+        <ul id={id} className={`settings-nav-level-${level}`}>
+            {items.map((item, idx) => {
+                const hasChildren = item.children?.length > 0
+                const isExpanded = !collapsed.includes(item.label)
+                const childListId = `${ID(level * 100 + idx)}-subnav`
+                const toggle = hasChildren && (
+                    <button
+                        type="button"
+                        className={`settings-nav-toggle${
+                            item.section ? ' icon-only' : ''
+                        }`}
+                        aria-expanded={isExpanded}
+                        aria-controls={childListId}
+                        // a group without a page is labelled by its own text
+                        aria-label={item.section ? item.label : undefined}
+                        title={
+                            item.section
+                                ? `${isExpanded ? 'Collapse' : 'Expand'} ${
+                                      item.label
+                                  }`
+                                : undefined
+                        }
+                        onClick={() => toggleGroup(item.label)}
+                    >
+                        <span aria-hidden="true" className="chevron">
+                            {isExpanded ? '▾' : '▸'}
+                        </span>
+                        {!item.section && item.label}
+                    </button>
+                )
+                return (
+                    <li key={item.section ?? item.label + idx}>
+                        <div className="settings-nav-entry">
+                            {toggle}
+                            {item.section && (
+                                <a
+                                    href={`#/settings${item.section}`}
+                                    id={navId(item)}
+                                    aria-current={
+                                        selectedItem == item
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    onClick={(e) => {
+                                        e.preventDefault()
+                                        setSelectedSection(item.section)
+                                        document
+                                            .getElementById(panelId)
+                                            ?.focus()
+                                    }}
+                                >
+                                    {item.label}
+                                </a>
+                            )}
+                        </div>
+                        {hasChildren &&
+                            isExpanded &&
+                            renderNavItems(
+                                item.children,
+                                level + 1,
+                                childListId
+                            )}
+                    </li>
+                )
+            })}
+        </ul>
+    )
+
     return (
         <>
             <div className="sidebar">
-                <TabList
-                    items={tabItems}
-                    onKeyDown={onKeyDown}
-                    getTabId={(item, idx) => `${ID(idx)}-tab`}
-                    getTabAriaSelected={(item, idx) =>
-                        getSelectedItem() == item
-                    }
-                    getTabIndex={(item, idx) =>
-                        selectedSection == item.section ? 0 : -1
-                    }
-                    getTabAriaControls={(item, idx) => `${ID(idx)}-tabpanel`}
-                    getTabTitle={(item, idx) => item.label}
-                    getTabLabel={(item, idx) => <h1>{item.label}</h1>}
-                    onTabClick={(item, idx) => {
-                        setSelectedSection(item.section)
-                        setFocus(`${ID(idx)}-tabpanel`)
-                    }}
-                ></TabList>
+                <nav
+                    aria-label="Settings"
+                    className="settings-nav"
+                    onKeyDown={onNavKeyDown}
+                >
+                    {renderNavItems(navItems, 1)}
+                </nav>
                 <div className="status" role="status">
                     <EngineStatusIcon
                         status={engineStatus.status}
@@ -367,21 +553,13 @@ export function SettingsView(
                 </div>
             </div>
             <div
-                id={`${ID(
-                    tabItems.findIndex(
-                        (item) => item.section == selectedSection
-                    )
-                )}-tabpanel`}
-                role="tabpanel"
-                aria-labelledby={`${ID(
-                    tabItems.findIndex(
-                        (item) => item.section == selectedSection
-                    )
-                )}-tab`}
+                id={panelId}
+                role="region"
+                aria-labelledby={navId(selectedItem)}
                 tabIndex={0}
             >
                 <form onSubmit={(e) => e.preventDefault()}>
-                    <fieldset>{getSelectedItem().markup}</fieldset>
+                    <fieldset>{selectedItem.markup}</fieldset>
                     <div className="controls">
                         <button type="button" onClick={() => window.close()}>
                             Close

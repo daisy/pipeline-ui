@@ -9,17 +9,98 @@
         display: flex;
         flex-direction: column;
     }
-    div[role="tablist"] {
-        flex-direction: column;
+    nav.settings-nav {
         background-color: var(--bg-off);
         position: sticky;
         top: 0;
+        /* the left padding is the column where expand/collapse arrows hang */
+        padding: 0.5rem 0.75rem 0.5rem 1.25rem;
+
+        ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+        }
+        /* nested levels are indented */
+        ul ul {
+            padding-inline-start: 1.25rem;
+        }
+        .settings-nav-entry {
+            position: relative;
+            display: flex;
+            align-items: baseline;
+        }
+        a {
+            display: inline-block;
+            padding: 0.2rem 0.25rem;
+            color: var(--fg);
+            text-decoration: underline;
+            text-underline-offset: 0.2em;
+            font-size: var(--fontsize-larger);
+        }
+        /* selected page: filled highlight, like checked choices elsewhere */
+        a[aria-current="page"] {
+            font-weight: bold;
+            text-decoration: none;
+            background-color: var(--primary);
+            color: var(--primary-contrast);
+            border-radius: var(--br);
+            /* keep the text where it was, the fill extends outward */
+            padding-inline: 0.5rem;
+            margin-inline: -0.25rem;
+        }
+        .settings-nav-level-2 a,
+        .settings-nav-level-3 a {
+            font-size: var(--fontsize);
+        }
+        /* expand/collapse: plain text, not a button look */
+        button.settings-nav-toggle {
+            background: none;
+            border: none;
+            padding: 0.2rem 0.25rem;
+            margin: 0;
+            color: var(--fg);
+            font: inherit;
+            font-size: var(--fontsize-larger);
+            font-weight: bold;
+            cursor: pointer;
+            text-align: start;
+
+            /* arrows hang to the left, so the text lines up with siblings */
+            position: relative;
+            .chevron {
+                position: absolute;
+                inset-inline-start: -1em;
+                width: 1em;
+                text-align: center;
+            }
+            /* arrow-only toggle (e.g. "Engines"): the button itself sits in the gutter */
+            &.icon-only {
+                position: absolute;
+                inset-inline-start: -1em;
+                width: 1em;
+                font-size: var(--fontsize);
+                padding-inline: 0;
+
+                .chevron {
+                    position: static;
+                }
+            }
+        }
     }
-    div[role="tabpanel"] {
+    #settings-panel {
         overflow: scroll;
         display: block;
         width: 100%;
         padding: 0;
+        border-radius: var(--br);
+
+        &:focus {
+            box-shadow: none;
+        }
     }
     fieldset {    
         min-height: 85vh;
@@ -406,6 +487,78 @@
         }
         .warning {
             color: var(--warning);
+        }
+    }
+    .tts-engines-overview {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+
+        table {
+            border-collapse: collapse;
+            width: min(100%, 36rem);
+        }
+        th, td {
+            text-align: start;
+            padding: 0.35rem 0.5rem;
+            border-bottom: var(--bw) solid var(--bg-off);
+        }
+        td.engine-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+
+            &.available svg {
+                fill: var(--ok);
+            }
+            &.disabled svg, &.error svg {
+                fill: var(--error);
+            }
+        }
+        button.link {
+            background: none;
+            border: none;
+            padding: 0;
+            color: inherit;
+            font: inherit;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+    }
+    .tts-engine-settings {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+
+        section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        /* engine options (the connection form keeps its own layout) */
+        section > .field,
+        .advanced-tts-fields > .field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+        input[type="number"] {
+            width: 6rem;
+        }
+        .engine-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+
+            &.available svg {
+                fill: var(--ok);
+            }
+            &.disabled svg, &.error svg {
+                fill: var(--error);
+            }
+        }
+        pre {
+            white-space: pre-wrap;
         }
     }
     .more-tts-options {

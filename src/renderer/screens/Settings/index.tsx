@@ -5,6 +5,8 @@ export { SettingsMenuItem } from 'renderer/components'
 
 export type SettingsScreenProps = {
     selectedItem?: SettingsMenuItem
+    // TTS engine key, when selectedItem is SettingsMenuItem.TTSEngine
+    engineId?: string
 }
 export function SettingsScreen(
     props: SettingsScreenProps = {
@@ -16,7 +18,11 @@ export function SettingsScreen(
 
     return (
         <main className="app-settings">
-            <SettingsView selectedItem={props.selectedItem} title="Settings" />
+            <SettingsView
+                selectedItem={props.selectedItem}
+                engineId={props.engineId}
+                title="Settings"
+            />
         </main>
     )
 }

@@ -27,24 +27,6 @@ const isValidTimeoutTolerance = (value: string) => {
     )
 }
 
-function getEnginesWithSampleRateSupport(ttsEnginesStates: {
-    [key: string]: TtsEngineState
-}) {
-    let enginesWithSampleRateSupport = []
-    // until the API provides this info, we can just hardcode it
-    // google is the only one that support it now
-    let hasSampleRateSupport = (engineId) => engineId == 'google'
-    for (const engine in ttsEnginesStates) {
-        if (
-            hasSampleRateSupport(engine) &&
-            ttsEnginesStates[engine].status == 'available'
-        ) {
-            enginesWithSampleRateSupport.push(engine)
-        }
-    }
-    return enginesWithSampleRateSupport
-}
-
 function getEnginesWithSpeechRateSupport(ttsEnginesStates: {
     [key: string]: TtsEngineState
 }) {
@@ -85,8 +67,6 @@ export function MoreTTSOptions({
         [engineKey: string]: string
     }>({})
 
-    const [enginesWithSampleRateSupport, setEnginesWithSampleRateSupport] =
-        useState(getEnginesWithSampleRateSupport(ttsEnginesStates))
     const [enginesWithSpeechRateSupport, setEnginesWithSpeechRateSupport] =
         useState(getEnginesWithSpeechRateSupport(ttsEnginesStates))
 
@@ -102,9 +82,6 @@ export function MoreTTSOptions({
     const [lexiconKey, setLexiconKey] = useState(0)
 
     useEffect(() => {
-        setEnginesWithSampleRateSupport(
-            getEnginesWithSampleRateSupport(ttsEnginesStates)
-        )
         setEnginesWithSpeechRateSupport(
             getEnginesWithSpeechRateSupport(ttsEnginesStates)
         )
@@ -206,6 +183,10 @@ export function MoreTTSOptions({
 
     return (
         <div className="more-tts-options">
+            <p>
+                These options apply to all engines. Engine-specific options are
+                on each engine's page (Text-to-speech, Engines).
+            </p>
             <div className="field">
                 <label htmlFor="speechRate">
                     Speech rate: {speechRateDisplay}
@@ -284,49 +265,6 @@ export function MoreTTSOptions({
                     <option value="256">256 kbps</option>
                     <option value="320">320 kbps</option>
                 </select>
-            </div>
-            <div className="field">
-                <label htmlFor="samplerate">Sample rate</label>
-                <select
-                    id="samplerate"
-                    disabled={disabled}
-                    onChange={(e) =>
-                        onSelectChange(
-                            e,
-                            'org.daisy.pipeline.tts.google.samplerate'
-                        )
-                    }
-                    value={
-                        engineProperties.find(
-                            (prop) =>
-                                prop.key ==
-                                'org.daisy.pipeline.tts.google.samplerate'
-                        )?.value ?? '44100'
-                    }
-                >
-                    <option value="8000">8000 Hz</option>
-                    <option value="11025">11025 Hz</option>
-                    <option value="16000">16000 Hz</option>
-                    <option value="22050">22050 Hz</option>
-                    <option value="44100">44100 Hz</option>
-                    <option value="48000">48000 Hz</option>
-                </select>
-                <p className="info">
-                    {enginesWithSampleRateSupport.length > 0 ? (
-                        <>
-                            Setting the sample rate is currently supported on{' '}
-                            {enginesWithSampleRateSupport
-                                .map((e) => ttsEnginesStates[e].name)
-                                .join(', ')}{' '}
-                            voices.
-                        </>
-                    ) : (
-                        <>
-                            No speech engine supporting sample rate is currently
-                            enabled.
-                        </>
-                    )}
-                </p>
             </div>
             <div className="field">
                 <label htmlFor="lexicon-select">Choose a lexicon:</label>

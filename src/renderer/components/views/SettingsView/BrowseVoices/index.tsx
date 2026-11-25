@@ -24,6 +24,11 @@ export function BrowseVoices({
     const [preferredVoices, setPreferredVoices] = useState([
         ...userPreferredVoices,
     ])
+    // follow changes made elsewhere (e.g. voices renamed by the OS)
+    useEffect(
+        () => setPreferredVoices([...userPreferredVoices]),
+        [userPreferredVoices]
+    )
     // filter selections
     const [engine, setEngine] = useState(
         voiceFilters.find((vf) => vf.id == 'select-engine')?.value ?? 'All'

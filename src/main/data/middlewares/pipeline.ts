@@ -12,11 +12,14 @@ import {
     removeJobs,
     setProperties,
     requestStylesheetParameters,
+    setTtsVoices,
 } from 'shared/data/slices/pipeline'
+import { save, setTtsConfig } from 'shared/data/slices/settings'
+import { updateRenamedVoices } from 'shared/ttsVoiceRenames'
 
 import { Datatype, Job, Script } from 'shared/types'
 
-import { error } from 'electron-log'
+import { error, info } from 'electron-log'
 
 import { pipelineAPI } from '../apis/pipeline'
 import { PayloadAction } from '@reduxjs/toolkit'
@@ -64,6 +67,20 @@ export function pipelineMiddleware({ getState, dispatch }) {
             case requestStylesheetParameters.type:
                 actions.requestStylesheetParameters(action, dispatch, getState)
                 break
+            case setTtsVoices.type: {
+                // Saved voices the OS has since renamed would otherwise
+                // show as unavailable: follow the rename.
+                const updated = updateRenamedVoices(
+                    getState().settings.ttsConfig,
+                    action.payload
+                )
+                if (updated) {
+                    info('Updating renamed TTS voices', updated.renames)
+                    dispatch(setTtsConfig(updated.ttsConfig))
+                    dispatch(save())
+                }
+                break
+            }
             default:
                 if (action.type.startsWith('settings/')) {
                     // FIXME : check if local pipeline props have changed and

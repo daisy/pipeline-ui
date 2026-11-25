@@ -7,6 +7,8 @@ export type SettingsScreenProps = {
     selectedItem?: SettingsMenuItem
     // TTS engine key, when selectedItem is SettingsMenuItem.TTSEngine
     engineId?: string
+    // language family, when selectedItem is SettingsMenuItem.TTSPreferredVoices
+    voiceLang?: string
 }
 export function SettingsScreen(
     props: SettingsScreenProps = {
@@ -21,6 +23,7 @@ export function SettingsScreen(
             <SettingsView
                 selectedItem={props.selectedItem}
                 engineId={props.engineId}
+                voiceLang={props.voiceLang}
                 title="Settings"
             />
         </main>

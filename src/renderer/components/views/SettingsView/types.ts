@@ -17,6 +17,10 @@ export const SettingsMenuItems = Object.values(SettingsMenuItem).filter(
     (item) => typeof item === 'string'
 )
 
+/** Section key of the preferred voices page of one language family (e.g. 'en') */
+export const preferredVoicesSection = (lang: string) =>
+    `${SettingsMenuItem.TTSPreferredVoices}/${lang}`
+
 /** Section key of the settings page of one TTS engine (e.g. 'google') */
 export const ttsEngineSection = (engineKey: string) =>
     `${SettingsMenuItem.TTSEngine}/${engineKey}`

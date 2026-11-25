@@ -22,6 +22,8 @@ import { MoreTTSOptions } from './MoreTTSOptions'
 import { BrowseVoices } from './BrowseVoices'
 //@ts-ignore
 import { PreferredVoices } from './PreferredVoices'
+import { PreferredVoicesLanguage } from './PreferredVoicesLanguage'
+import { languageName, preferredLanguages } from './preferredVoiceUtils'
 import { ID } from 'renderer/utils'
 //@ts-ignore
 import { General } from './General'
@@ -40,6 +42,7 @@ const { App } = window
 import {
     SettingsMenuItem,
     SettingsMenuItems,
+    preferredVoicesSection,
     ttsEngineFallbackNames,
     ttsEngineSection,
 } from './types'
@@ -50,6 +53,8 @@ type SettingsViewProps = {
     selectedItem?: SettingsMenuItem
     // TTS engine key, when selectedItem is SettingsMenuItem.TTSEngine
     engineId?: string
+    // language family, when selectedItem is SettingsMenuItem.TTSPreferredVoices
+    voiceLang?: string
     title?: string
 }
 
@@ -115,6 +120,11 @@ export function SettingsView(
         selectedSection = props.engineId
             ? ttsEngineSection(props.engineId)
             : SettingsMenuItem.TTSEngines
+    } else if (
+        requestedSection === SettingsMenuItem.TTSPreferredVoices &&
+        props.voiceLang
+    ) {
+        selectedSection = preferredVoicesSection(props.voiceLang)
     }
     const adminSettingsDisabled = !canUseAdminEndpoints
     const setSelectedSection = (section: string) => {
@@ -354,28 +364,48 @@ export function SettingsView(
                 {
                     label: 'Preferred Voices',
                     section: SettingsMenuItem.TTSPreferredVoices,
-                    markup: pipeline.ttsVoices ? (
+                    markup: (
                         <PreferredVoices
-                            ttsEnginesStates={pipeline.ttsEnginesStates}
-                            ttsVoices={pipeline.ttsVoices}
                             userPreferredVoices={
                                 newSettings.ttsConfig.preferredVoices
                             }
                             userDefaultVoices={
                                 newSettings.ttsConfig.defaultVoices
                             }
-                            onChangePreferredVoices={
-                                onTtsVoicesPreferenceChange
-                            }
-                            onChangeDefaultVoices={onTtsVoicesDefaultsChange}
-                            onChangePreferredAndDefaultVoices={
-                                onTtsVoicesPreferredAndDefaultChange
-                            }
                             onSelectSection={setSelectedSection}
                         />
-                    ) : (
-                        <p>Loading voices...</p>
                     ),
+                    // one page per language family with preferred voices
+                    children: preferredLanguages(
+                        newSettings.ttsConfig.preferredVoices
+                    ).map((lang) => ({
+                        label: languageName(lang),
+                        section: preferredVoicesSection(lang),
+                        markup: (
+                            <PreferredVoicesLanguage
+                                key={lang}
+                                lang={lang}
+                                userPreferredVoices={
+                                    newSettings.ttsConfig.preferredVoices
+                                }
+                                userDefaultVoices={
+                                    newSettings.ttsConfig.defaultVoices
+                                }
+                                ttsVoices={pipeline.ttsVoices}
+                                ttsEnginesStates={pipeline.ttsEnginesStates}
+                                onChangePreferredVoices={
+                                    onTtsVoicesPreferenceChange
+                                }
+                                onChangeDefaultVoices={
+                                    onTtsVoicesDefaultsChange
+                                }
+                                onChangePreferredAndDefaultVoices={
+                                    onTtsVoicesPreferredAndDefaultChange
+                                }
+                                onSelectSection={setSelectedSection}
+                            />
+                        ),
+                    })),
                 },
             ],
         },
@@ -404,10 +434,15 @@ export function SettingsView(
         })
     collectPages(navItems)
 
-    // Fall back to the engines overview for an engine that doesn't exist (anymore)
+    // Fall back to the overview for an engine or a language that doesn't
+    // exist (anymore)
     const selectedItem =
         pages.find((item) => item.section == selectedSection) ??
-        pages.find((item) => item.section == SettingsMenuItem.TTSEngines)
+        pages.find((item) =>
+            selectedSection.startsWith(SettingsMenuItem.TTSPreferredVoices)
+                ? item.section == SettingsMenuItem.TTSPreferredVoices
+                : item.section == SettingsMenuItem.TTSEngines
+        )
     const navId = (item: NavItem) => `${ID(pages.indexOf(item))}-nav`
     const panelId = 'settings-panel'
 

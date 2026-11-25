@@ -18,6 +18,16 @@ function TtsEngineSettingsScreen() {
     )
 }
 
+function PreferredVoicesLanguageScreen() {
+    const { lang } = useParams()
+    return (
+        <SettingsScreen
+            selectedItem={SettingsMenuItem.TTSPreferredVoices}
+            voiceLang={lang}
+        />
+    )
+}
+
 export function AppRoutes() {
     return (
         <WindowRouter
@@ -51,6 +61,10 @@ export function AppRoutes() {
                         <Route
                             path={`${SettingsMenuItem.TTSEngine}/:engineId`}
                             element={<TtsEngineSettingsScreen />}
+                        />
+                        <Route
+                            path={`${SettingsMenuItem.TTSPreferredVoices}/:lang`}
+                            element={<PreferredVoicesLanguageScreen />}
                         />
                     </>
                 ),

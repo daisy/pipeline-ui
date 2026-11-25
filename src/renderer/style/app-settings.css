@@ -525,6 +525,58 @@
             cursor: pointer;
         }
     }
+    /* preferred voices: overview and per-language pages */
+    .tts-preferred-voices {
+        h2, h3 {
+            margin: 0;
+        }
+        button.link {
+            background: none;
+            border: none;
+            padding: 0;
+            color: inherit;
+            font: inherit;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        table.preferred-languages {
+            border: none;
+            border-collapse: collapse;
+            width: min(100%, 40rem);
+
+            th, td {
+                text-align: start;
+                padding: 0.35rem 0.5rem;
+                border-bottom: var(--bw) solid var(--bg-off);
+            }
+        }
+        section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        fieldset.default-voice {
+            /* not the full-height settings fieldset */
+            min-height: 0;
+            border: var(--bw) solid var(--fg-off);
+            border-radius: var(--br);
+            padding: 0.5rem 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+
+            legend {
+                font-weight: bold;
+                padding-inline: 0.25rem;
+            }
+            label {
+                display: flex;
+                align-items: center;
+                gap: 0.4rem;
+                font-weight: normal;
+            }
+        }
+    }
     .tts-engine-settings {
         display: flex;
         flex-direction: column;

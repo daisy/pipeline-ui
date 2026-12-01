@@ -160,7 +160,7 @@ export class PipelineAPI {
         options?: RequestInit
     ) {
         return (ws?: Webservice) => {
-            this.info('request', options.method ?? '', webserviceUrlBuilder(ws))
+            this.info('request', options?.method ?? '', webserviceUrlBuilder(ws))
             return this.fetchFunc(webserviceUrlBuilder(ws), options)
         }
     }

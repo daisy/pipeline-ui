@@ -357,8 +357,14 @@ export function SettingsView(
                                 onVoiceTableThresholdChange
                             }
                         />
-                    ) : (
+                    ) : pipeline.status === PipelineStatus.RUNNING ? (
                         <p>Loading voices...</p>
+                    ) : (
+                        <p>
+                            {settings.engineMode === 'external'
+                                ? 'Voices are not available because the external engine can’t be reached. Check the server address in Engine settings, or switch to the built-in engine.'
+                                : 'Voices are not available because the engine is not running.'}
+                        </p>
                     ),
                 },
                 {

@@ -34,6 +34,12 @@ export function EngineStatus({ status, engineMode }: EngineStatusProps) {
                                 ? 'External engine is unavailable'
                                 : 'Engine is stopped'}
                         </p>
+                        {externalEngine && (
+                            <p>
+                                Check the server address in Settings, under
+                                Engine, or switch to the built-in engine there.
+                            </p>
+                        )}
                         {!externalEngine && (
                             <button
                                 type="button"

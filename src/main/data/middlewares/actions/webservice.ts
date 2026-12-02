@@ -253,6 +253,22 @@ export function useWebservice(
                     )
                     if (properties) {
                         syncAdminProperties(properties, dispatch, getState)
+                        // The embedded engine gets the TTS config at launch
+                        // (-Dorg.daisy.pipeline.tts.config); an external engine
+                        // only gets it from us, so send it on connect.
+                        if (selectEngineMode(getState()) === 'external') {
+                            await pipelineAPI
+                                .setTtsConfigProperty(
+                                    getState().settings.ttsConfig
+                                )(newWebservice)
+                                .catch((e) =>
+                                    error(
+                                        'useWebservice',
+                                        'Could not send TTS config to the external engine',
+                                        e
+                                    )
+                                )
+                        }
                     } else {
                         refreshTtsVoices(newWebservice, dispatch, getState)
                     }

@@ -555,25 +555,30 @@
             flex-direction: column;
             gap: 0.75rem;
         }
-        fieldset.default-voice {
-            /* not the full-height settings fieldset */
-            min-height: 0;
-            border: var(--bw) solid var(--fg-off);
-            border-radius: var(--br);
-            padding: 0.5rem 0.75rem;
-            display: flex;
-            flex-direction: column;
-            gap: 0.35rem;
+        table.default-voices {
+            border: none;
+            border-collapse: collapse;
+            /* fit the dialog: the selects shrink instead of scrolling */
+            width: 100%;
+            table-layout: fixed;
 
-            legend {
-                font-weight: bold;
-                padding-inline: 0.25rem;
+            select {
+                width: 100%;
+                min-width: 0;
+                text-overflow: ellipsis;
             }
-            label {
-                display: flex;
-                align-items: center;
-                gap: 0.4rem;
+
+            th, td {
+                text-align: start;
+                padding: 0.35rem 0.5rem;
+                border-bottom: var(--bw) solid var(--bg-off);
                 font-weight: normal;
+            }
+            thead th, tbody th {
+                font-weight: bold;
+            }
+            td.no-dialect-voices {
+                color: var(--fg-off);
             }
         }
     }

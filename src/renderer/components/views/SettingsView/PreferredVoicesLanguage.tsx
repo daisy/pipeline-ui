@@ -5,16 +5,21 @@ import { formatGenderAgePart, parseGenderAge } from 'shared/utils'
 import { fetchVoicePreviewObjectUrl } from './voicePreview'
 import { SettingsMenuItem } from './types'
 import {
+    asUnspecified,
     defaultVoiceFor,
+    dialectDefaultFor,
     genderLabel,
     genderOf,
     getLang,
     languageName,
     sameVoice,
     sortGenders,
+    UNSPECIFIED,
     voiceDisplayName,
     withDefault,
+    withDialectDefault,
     withoutDefault,
+    withoutDialectDefault,
 } from './preferredVoiceUtils'
 
 /**
@@ -49,7 +54,40 @@ export function PreferredVoicesLanguage({
     const voices = userPreferredVoices
         .filter((v) => getLang(v.lang) == lang)
         .sort((a, b) => voiceDisplayName(a).localeCompare(voiceDisplayName(b)))
-    const genders = sortGenders(Array.from(new Set(voices.map(genderOf))))
+    // a column for female, male, any other gender of the preferred voices,
+    // and unspecified gender
+    const genders = sortGenders(
+        Array.from(
+            new Set(['female', 'male', ...voices.map(genderOf), UNSPECIFIED])
+        )
+    )
+    // Any voice can be the default for any gender (e.g. a woman's voice for
+    // a boy): the default is saved with the gender it was chosen for.
+    const asDefaultFor = (v: TtsVoice, gender: string): TtsVoice => {
+        if (gender === UNSPECIFIED) return asUnspecified(v)
+        const { age } = parseGenderAge(v.gender)
+        return {
+            ...v,
+            gender: age && age !== 'unknown' ? `${gender}-${age}` : gender,
+        }
+    }
+    // Voice names without the language some engines add, e.g. "Samantha"
+    // for "Samantha (English (US))", unless two voices would look the same
+    const shortName = (v: TtsVoice) =>
+        voiceDisplayName(v).replace(/\s*\((?:[^()]|\([^()]*\))*\)\s*$/, '')
+    const optionLabel = (v: TtsVoice) => {
+        const short = shortName(v)
+        const name = voices.some(
+            (o) => !sameVoice(o, v) && shortName(o) === short
+        )
+            ? voiceDisplayName(v)
+            : short
+        return `${name} (${formatGenderAgePart(genderOf(v)).toLowerCase()})`
+    }
+    // dialects (e.g. en-GB) that have preferred voices
+    const dialects = Array.from(new Set(voices.map((v) => v.lang)))
+        .filter((d) => d !== lang)
+        .sort((a, b) => languageName(a).localeCompare(languageName(b)))
     const liveVoice = (v: TtsVoice) => ttsVoices?.find((lv) => sameVoice(lv, v))
     const isAvailable = (v: TtsVoice) => !ttsVoices || !!liveVoice(v)
 
@@ -220,68 +258,154 @@ export function PreferredVoicesLanguage({
             <section aria-labelledby="default-voices-heading">
                 <h3 id="default-voices-heading">Default voices</h3>
                 <p className="info">
-                    A default voice is used for {langName} text in any dialect,
-                    unless another voice matches the text better. You can choose
-                    one default voice for each gender.
+                    Choose a voice for each gender, for all {langName} or for
+                    one dialect. Unspecified is used when there's no default
+                    for the gender the text asks for.
                 </p>
-                {genders.map((gender) => {
-                    const current = defaultVoiceFor(
-                        userDefaultVoices,
-                        lang,
-                        gender
-                    )
-                    const groupName = `default-${lang}-${gender}`
-                    const options = voices.filter((v) => genderOf(v) == gender)
-                    return (
-                        <fieldset key={gender} className="default-voice">
-                            <legend>
-                                {gender === 'unknown'
-                                    ? 'Default voice of unknown gender'
-                                    : `Default ${genderLabel(
-                                          gender
-                                      ).toLowerCase()} voice`}
-                            </legend>
-                            {options.map((v) => (
-                                <label key={keyOf(v)}>
-                                    <input
-                                        type="radio"
-                                        name={groupName}
-                                        checked={
-                                            !!current && sameVoice(current, v)
-                                        }
-                                        onChange={() =>
-                                            onChangeDefaultVoices(
-                                                withDefault(
-                                                    userDefaultVoices,
-                                                    v
-                                                )
-                                            )
-                                        }
-                                    />
-                                    {voiceDisplayName(v)} (
-                                    {languageName(v.lang)})
-                                </label>
+                <table className="default-voices">
+                    <thead>
+                        <tr>
+                            <td />
+                            {genders.map((gender) => (
+                                <th scope="col" key={gender}>
+                                    {genderLabel(gender)}
+                                </th>
                             ))}
-                            <label>
-                                <input
-                                    type="radio"
-                                    name={groupName}
-                                    checked={!current}
-                                    onChange={() =>
-                                        onChangeDefaultVoices(
-                                            withoutDefault(
-                                                userDefaultVoices,
-                                                lang,
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th scope="row">All {langName}</th>
+                            {genders.map((gender) => {
+                                const current = defaultVoiceFor(
+                                    userDefaultVoices,
+                                    lang,
+                                    gender
+                                )
+                                const options = voices
+                                return (
+                                    <td key={gender}>
+                                        <select
+                                            aria-label={`Default ${genderLabel(
                                                 gender
-                                            )
+                                            ).toLowerCase()} voice for all ${langName}`}
+                                            value={current ? keyOf(current) : ''}
+                                            onChange={(e) => {
+                                                const v = options.find(
+                                                    (o) =>
+                                                        keyOf(o) ===
+                                                        e.target.value
+                                                )
+                                                onChangeDefaultVoices(
+                                                    v
+                                                        ? withDefault(
+                                                              userDefaultVoices,
+                                                              asDefaultFor(
+                                                                  v,
+                                                                  gender
+                                                              )
+                                                          )
+                                                        : withoutDefault(
+                                                              userDefaultVoices,
+                                                              lang,
+                                                              gender
+                                                          )
+                                                )
+                                            }}
+                                        >
+                                            <option value="">No default</option>
+                                            {options.map((v) => (
+                                                <option
+                                                    key={keyOf(v)}
+                                                    value={keyOf(v)}
+                                                >
+                                                    {optionLabel(v)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </td>
+                                )
+                            })}
+                        </tr>
+                        {dialects.map((dialect) => {
+                            const dialectName = languageName(dialect)
+                            return (
+                                <tr key={dialect}>
+                                    <th scope="row">{dialectName}</th>
+                                    {genders.map((gender) => {
+                                        const options = voices.filter(
+                                            (v) => v.lang === dialect
                                         )
-                                    }
-                                />
-                                No default
-                            </label>
-                        </fieldset>
-                    )
-                })}
+                                        const fallback = `Same as all ${langName}`
+                                        if (options.length == 0) {
+                                            return (
+                                                <td
+                                                    key={gender}
+                                                    className="no-dialect-voices"
+                                                >
+                                                    {fallback}
+                                                </td>
+                                            )
+                                        }
+                                        const current = dialectDefaultFor(
+                                            userDefaultVoices,
+                                            dialect,
+                                            gender
+                                        )
+                                        return (
+                                            <td key={gender}>
+                                                <select
+                                                    aria-label={`Default ${genderLabel(
+                                                        gender
+                                                    ).toLowerCase()} voice for ${dialectName}`}
+                                                    value={
+                                                        current
+                                                            ? keyOf(current)
+                                                            : ''
+                                                    }
+                                                    onChange={(e) => {
+                                                        const v = options.find(
+                                                            (o) =>
+                                                                keyOf(o) ===
+                                                                e.target.value
+                                                        )
+                                                        onChangeDefaultVoices(
+                                                            v
+                                                                ? withDialectDefault(
+                                                                      userDefaultVoices,
+                                                                      asDefaultFor(
+                                                                          v,
+                                                                          gender
+                                                                      )
+                                                                  )
+                                                                : withoutDialectDefault(
+                                                                      userDefaultVoices,
+                                                                      dialect,
+                                                                      gender
+                                                                  )
+                                                        )
+                                                    }}
+                                                >
+                                                    <option value="">
+                                                        {fallback}
+                                                    </option>
+                                                    {options.map((v) => (
+                                                        <option
+                                                            key={keyOf(v)}
+                                                            value={keyOf(v)}
+                                                        >
+                                                            {optionLabel(v)}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </td>
+                                        )
+                                    })}
+                                </tr>
+                            )
+                        })}
+                    </tbody>
+                </table>
             </section>
         </div>
     )

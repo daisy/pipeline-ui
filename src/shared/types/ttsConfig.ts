@@ -7,6 +7,9 @@ export type TtsVoice = {
     gender: string
     priority?: number
     preview?: string
+    // on a default voice: the dialect (e.g. 'en-GB') it is the default for.
+    // Without it, the voice is the default for the whole language.
+    dialect?: string
 }
 
 export type TtsConfig = {

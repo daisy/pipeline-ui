@@ -47,7 +47,15 @@ export function updateRenamedVoices(
             if (current && !renames.some(([from]) => from === saved.name))
                 renames.push([saved.name, current.name])
             // the renamed voice may already be in the list
-            if (!result.some((v) => sameVoice(v, voice))) result.push(voice)
+            if (
+                !result.some(
+                    (v) =>
+                        sameVoice(v, voice) &&
+                        v.dialect === voice.dialect &&
+                        v.gender === voice.gender
+                )
+            )
+                result.push(voice)
         }
         return result
     }

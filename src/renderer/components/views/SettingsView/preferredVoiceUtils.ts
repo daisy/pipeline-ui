@@ -28,13 +28,20 @@ export const languageName = (code: string) => {
 // language can have e.g. one default female and one default male voice.
 export const genderOf = (v: TtsVoice) => parseGenderAge(v.gender).gender
 
+// Display order of genders; any other gender comes after these
 const genderOrder = ['female', 'male', 'neutral', 'unknown']
+
+const genderRank = (gender: string) => {
+    const index = genderOrder.indexOf(gender)
+    return index === -1 ? genderOrder.length : index
+}
+
+/** Sort genders in display order, then other genders alphabetically */
 export const sortGenders = (genders: string[]) =>
-    [...genders].sort(
-        (a, b) =>
-            (genderOrder.indexOf(a) + 1 || 99) -
-                (genderOrder.indexOf(b) + 1 || 99) || a.localeCompare(b)
-    )
+    [...genders].sort((a, b) => {
+        const byRank = genderRank(a) - genderRank(b)
+        return byRank !== 0 ? byRank : a.localeCompare(b)
+    })
 
 // The default of unspecified gender (stored with gender "*") can be any
 // voice. It is used when there is no default for the requested gender.

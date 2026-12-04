@@ -125,16 +125,16 @@
     "sass": "^1.54.4",
     "typescript": "^6.0.2",
     "typescript-plugin-css-modules": "^5.2.0",
-    "vite": "^8.0.5"
+    "vite": "^8.4.1"
   },
   "resolutions": {
     "@xmldom/xmldom": "0.8.15",
-    "fast-uri": "3.1.2",
+    "fast-uri": "3.1.9",
     "flatted": "3.4.2",
     "lodash": "4.18.1",
-    "postcss": "8.5.15",
-    "shell-quote": "1.8.4",
-    "tmp": "0.2.6",
+    "postcss": "8.5.34",
+    "shell-quote": "1.11.0",
+    "tmp": "0.2.7",
     "uuid": "13.0.2",
     "yaml": "1.10.3"
   }

@@ -76,6 +76,7 @@
     "release:win": "./node_modules/.bin/electron-builder --publish always --win",
     "clean": "rimraf dist",
     "prepare": "husky install",
+    "postinstall": "node node_modules/electron/install.js",
     "r": "yarn run-s"
   },
   "dependencies": {

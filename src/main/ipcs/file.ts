@@ -1,12 +1,11 @@
 import { ipcMain } from 'electron'
 import { IPC } from 'shared/constants'
-import { writeFile } from 'fs/promises'
-import { dirname, resolve } from 'path'
+import { mkdir, writeFile } from 'fs/promises'
+import { dirname, isAbsolute, relative, resolve } from 'path'
 import { fileURLToPath } from 'url'
 import { existsSync, mkdirSync } from 'fs'
 import { error } from 'electron-log'
-
-import decompress, { File as DecompressedFile } from 'decompress'
+import { unzip, Unzipped } from 'fflate'
 
 export async function saveFile(buffer: ArrayBuffer, pathFileURL: string) {
     const systemPath = fileURLToPath(pathFileURL)
@@ -23,20 +22,43 @@ export async function saveFile(buffer: ArrayBuffer, pathFileURL: string) {
         .then((v) => [systemPath])
 }
 
+const unzipAsync = (data: Uint8Array) =>
+    new Promise<Unzipped>((ok, fail) =>
+        unzip(data, (err, files) => (err ? fail(err) : ok(files)))
+    )
+
+/**
+ * Unzip a zip archive into a folder and return the paths of its files.
+ * Entries that would land outside the folder are skipped. Zip symlinks are
+ * written as plain files, so nothing can point outside the folder either.
+ */
 export async function unzipFile(buffer: ArrayBuffer, pathFileURL: string) {
     const systemPath = fileURLToPath(pathFileURL)
     console.log('unzipping to ', systemPath)
-    if (!existsSync(systemPath)) {
-        mkdirSync(systemPath, { recursive: true })
+    try {
+        await mkdir(systemPath, { recursive: true })
+        const entries = await unzipAsync(new Uint8Array(buffer))
+        const written: string[] = []
+        for (const [name, data] of Object.entries(entries)) {
+            const target = resolve(systemPath, name)
+            const rel = relative(systemPath, target)
+            if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
+                error('Skipping zip entry outside the target folder:', name)
+                continue
+            }
+            if (name.endsWith('/')) {
+                await mkdir(target, { recursive: true })
+                continue
+            }
+            await mkdir(dirname(target), { recursive: true })
+            await writeFile(target, data)
+            written.push(target)
+        }
+        return written
+    } catch (err) {
+        error(err)
+        return [] as Array<string>
     }
-    return decompress(Buffer.from(buffer), systemPath)
-        .then((files: DecompressedFile[]) =>
-            files.map((file) => resolve(systemPath, file.path))
-        )
-        .catch((err) => {
-            error(err)
-            return [] as Array<string>
-        })
 }
 
 export function registerFileIPC() {

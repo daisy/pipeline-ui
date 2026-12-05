@@ -12,6 +12,7 @@ import {
     migrateSettings,
 } from 'shared/types'
 import { fileURLToPath, pathToFileURL } from 'url'
+import { installLogRedaction } from 'main/logRedaction'
 
 export const settingsFile = resolve(app.getPath('userData'), 'settings.json')
 
@@ -25,6 +26,8 @@ mkdirSync(resolve(logsBase, 'engine-logs'), { recursive: true })
 
 log.transports.file.resolvePathFn = () =>
     resolve(logsBase, 'app-logs', 'main.log')
+// Users attach main.log to bug reports: keep API keys out of it
+installLogRedaction()
 
 export function readSettings() {
     let settings: ApplicationSettings = {

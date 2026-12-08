@@ -47,6 +47,7 @@ ifeq ($(OS), WINDOWS)
 else
 	cp("bin/modules/prebuild/config_macos.yml", "$@/cli/config.yml");
 endif
+	exec("node", "bin/modules/prebuild/webbook-module.js", "$@");
 ifeq ($(OS), MACOSX)
 	// FIXME: unzip() currently does not preserve file permissions \
 	exec("chmod", "+x", "$@/jre/bin/java");

@@ -24,6 +24,10 @@ import {
     PropertyScope,
 } from 'shared/types'
 
+/** Whether a script comes from /ocr/scripts */
+export const isOcrScriptHref = (href?: string) =>
+    href?.includes('/ocr/scripts/') ?? false
+
 const propertiesPath = (scope: PropertyScope) =>
     scope === 'client' ? '/properties' : '/admin/properties'
 
@@ -181,6 +185,34 @@ export class PipelineAPI {
             (text) => scriptsXmlToJson(text)
         )
     }
+    /**
+     * The OCR scripts (pdf-to-word-*), which the engine lists apart from the
+     * others, on /ocr/scripts. It leaves out the services that are disabled
+     * (`org.daisy.pipeline.ocr.<service>.enabled`) for this client.
+     */
+    fetchOcrScripts() {
+        return this.createPipelineFetchFunction(
+            (ws) => `${baseurl(ws)}/ocr/scripts`,
+            (text) => scriptsXmlToJson(text)
+        )
+    }
+    /**
+     * /scripts plus, in builds with OCR, /ocr/scripts. An engine without
+     * /ocr/scripts just has no OCR scripts.
+     */
+    fetchAllScripts() {
+        const fetchScripts = this.fetchScripts()
+        const fetchOcrScripts = this.fetchOcrScripts()
+        return async (ws?: Webservice): Promise<Array<Script>> => {
+            const scripts = await fetchScripts(ws)
+            if (!BUILD_ENABLE_OCR) return scripts
+            const ocrScripts = await fetchOcrScripts(ws).catch((e) => {
+                this.info('No OCR scripts', String(e))
+                return [] as Array<Script>
+            })
+            return [...scripts, ...ocrScripts]
+        }
+    }
     fetchJobs() {
         return this.createPipelineFetchFunction(
             (ws) => `${baseurl(ws)}/jobs`,
@@ -202,8 +234,12 @@ export class PipelineAPI {
         )
     }
     launchJob(j: Job, launchJobOptions?: LaunchJobOptions) {
+        // OCR jobs go to /ocr/jobs, which knows the OCR scripts
+        const jobsPath = isOcrScriptHref(j.jobRequest?.scriptHref)
+            ? 'ocr/jobs'
+            : 'jobs'
         return this.createPipelineFetchFunction(
-            (ws) => `${baseurl(ws)}/jobs`,
+            (ws) => `${baseurl(ws)}/${jobsPath}`,
             (text) => jobResponseXmlToJson(text),
             {
                 method: 'POST',

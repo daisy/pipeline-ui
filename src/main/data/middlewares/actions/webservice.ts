@@ -219,7 +219,7 @@ export function useWebservice(
     // Action dispatched when the pipeline instance is launched
     const newWebservice = action.payload as Webservice
     const fetchAlive = pipelineAPI.fetchAlive()
-    const fetchScripts = pipelineAPI.fetchScripts()
+    const fetchScripts = pipelineAPI.fetchAllScripts()
     let maxAttempt = 2
     const loadPipelineData = async (attempt: number) => {
         if (attempt == maxAttempt) {

@@ -258,6 +258,8 @@ export function SettingsView(
     // an entry without a section (e.g. "Text-to-speech") only groups others.
     type NavItem = {
         label: string
+        // only in development builds (dev mode, debug builds, dev snapshots)
+        devOnly?: boolean
         section?: string
         markup?: React.ReactNode
         children?: NavItem[]
@@ -422,9 +424,15 @@ export function SettingsView(
                   {
                       label: 'OCR',
                       section: SettingsMenuItem.OCR,
+                      devOnly: true,
                       markup: (
                           <>
-                              <h2>OCR</h2>
+                              <h2>
+                                  OCR <DevOnlyTag />
+                              </h2>
+                              <p className="info dev-only-note">
+                                  OCR is only in development builds for now.
+                              </p>
                               <EngineScopeNote />
                               <AiEngines disabled={adminSettingsDisabled} />
                           </>
@@ -551,6 +559,7 @@ export function SettingsView(
                                     }}
                                 >
                                     {item.label}
+                                    {item.devOnly && <DevOnlyTag />}
                                 </a>
                             )}
                         </div>
@@ -613,4 +622,9 @@ export function SettingsView(
             </div>
         </>
     )
+}
+
+/** Marks a feature that is only in development builds */
+function DevOnlyTag() {
+    return <span className="dev-only-tag">Dev only</span>
 }

@@ -94,7 +94,7 @@ export function AboutView({ title }) {
         settings.logLevel && settings.logLevel !== 'info'
             ? `log level: ${settings.logLevel}`
             : null,
-        BUILD_ENABLE_OCR ? 'with OCR support' : null,
+        BUILD_ENABLE_OCR ? 'with OCR support (dev only)' : null,
         BUILD_ENABLE_EXTERNAL_ENGINE
             ? 'with external engine support'
             : null,

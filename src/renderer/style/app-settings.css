@@ -662,3 +662,22 @@
         }
     }
 }
+
+/* A feature that is only in development builds (e.g. OCR) */
+.dev-only-tag {
+    display: inline-block;
+    margin-inline-start: 0.5em;
+    padding: 0 0.4em;
+    border: 1px dashed var(--warning);
+    border-radius: 4px;
+    color: inherit;
+    font-size: var(--fontsize-smaller);
+    font-weight: normal;
+    line-height: 1.4;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+p.info.dev-only-note {
+    border-inline-start: 4px solid var(--warning);
+}
+

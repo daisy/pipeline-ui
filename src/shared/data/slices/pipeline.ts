@@ -23,6 +23,7 @@ import {
     TtsEngineState,
     OcrServiceState,
     PipelineClientCapability,
+    PropertyScope,
 } from 'shared/types'
 import { RootState } from 'shared/types/store'
 import { createAnnouncement } from 'shared/at-announce'
@@ -31,7 +32,41 @@ const unknownClientCapability = {
     authentication: 'unknown',
     role: 'unknown',
     canUseAdminEndpoints: false,
+    clientProperties: [],
 } as PipelineClientCapability
+
+/**
+ * Where to set a property on the engine, or null if this client can't set it.
+ * The embedded engine uses the global admin properties. On an external engine,
+ * per-client properties go to /properties, so that one user's keys and voices
+ * don't apply to everyone on a shared server; only admin-only properties go
+ * to /admin/properties.
+ */
+export function propertyScope(
+    engineMode: string | undefined,
+    capability: PipelineClientCapability | undefined,
+    name: string
+): PropertyScope | null {
+    if (!BUILD_ENABLE_EXTERNAL_ENGINE || engineMode !== 'external') {
+        return 'admin'
+    }
+    if (capability?.clientProperties?.includes(name)) return 'client'
+    if (capability?.canUseAdminEndpoints) return 'admin'
+    return null
+}
+
+/** Whether this client can set any engine property */
+export function canSetProperties(
+    engineMode: string | undefined,
+    capability: PipelineClientCapability | undefined
+) {
+    return (
+        !BUILD_ENABLE_EXTERNAL_ENGINE ||
+        engineMode !== 'external' ||
+        !!capability?.canUseAdminEndpoints ||
+        (capability?.clientProperties?.length ?? 0) > 0
+    )
+}
 
 const initialState = {
     status: PipelineStatus.STOPPED,
@@ -517,6 +552,17 @@ export const selectors = {
         state.settings?.engineMode !== 'external'
             ? true
             : (state.pipeline.clientCapability?.canUseAdminEndpoints ?? false),
+    selectCanSetProperties: (state: RootState) =>
+        canSetProperties(
+            state.settings?.engineMode,
+            state.pipeline.clientCapability
+        ),
+    selectPropertyScope: (state: RootState, name: string) =>
+        propertyScope(
+            state.settings?.engineMode,
+            state.pipeline.clientCapability,
+            name
+        ),
     newJob: (pipeline: PipelineState) =>
         ({
             internalId: `job-${pipeline.internalJobCounter}`,
@@ -598,4 +644,6 @@ export const {
     selectProperties,
     selectClientCapability,
     selectCanUseAdminEndpoints,
+    selectCanSetProperties,
+    selectPropertyScope,
 } = selectors

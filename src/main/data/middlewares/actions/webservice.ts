@@ -4,12 +4,14 @@ import {
     Alive,
     PipelineClientCapability,
     PipelineStatus,
+    PropertyScope,
     Script,
     Webservice,
 } from 'shared/types'
 import { info, error } from 'electron-log'
 import { pipelineAPI } from '../../apis/pipeline'
 import {
+    selectPropertyScope,
     selectStatus,
     setAlive,
     setClientCapability,
@@ -63,7 +65,38 @@ function externalRestrictedCapability(
     }
 }
 
-async function fetchAdminPropertiesIfAllowed(
+/**
+ * Probe one of the properties endpoints. Returns the properties, or null
+ * with the HTTP status when the endpoint is refused or missing.
+ */
+async function probeProperties(
+    webservice: Webservice,
+    scope: PropertyScope
+): Promise<{ properties: EngineProperty[] | null; status?: number }> {
+    const label = scope === 'client' ? 'client' : 'admin'
+    let response
+    try {
+        response = await pipelineAPI.requestProperties(scope)(webservice)
+    } catch (err) {
+        error('useWebservice', `Could not probe ${label} properties`, err)
+        return { properties: null }
+    }
+    if (response.status !== undefined && response.status >= 400) {
+        info(
+            'useWebservice',
+            `${label} properties not available: HTTP ${response.status} ${response.statusText ?? ''}`.trim()
+        )
+        return { properties: null, status: response.status }
+    }
+    return { properties: propertiesXmlToJson(await response.text()) }
+}
+
+/**
+ * Find out which properties this client can read and set, and return their
+ * current values. On an external engine, per-client properties (/properties,
+ * newer engines) take precedence over the global admin ones.
+ */
+async function fetchEngineProperties(
     webservice: Webservice,
     alive: Alive,
     dispatch,
@@ -76,45 +109,22 @@ async function fetchAdminPropertiesIfAllowed(
         return pipelineAPI.fetchProperties()(webservice)
     }
 
-    let response
-    try {
-        response = await pipelineAPI.requestProperties()(webservice)
-    } catch (err) {
-        error(
-            'useWebservice',
-            'Could not probe admin properties; continuing without admin settings',
-            err
-        )
-        dispatch(setClientCapability(externalRestrictedCapability(alive)))
-        return null
-    }
-    if (response.status === 401 || response.status === 403) {
-        info(
-            'useWebservice',
-            'Current Pipeline client cannot use admin properties'
-        )
-        dispatch(
-            setClientCapability(
-                externalRestrictedCapability(alive, response.status)
-            )
-        )
-        return null
-    }
-    if (response.status !== undefined && response.status >= 400) {
-        error(
-            'useWebservice',
-            `Admin properties request failed with HTTP ${response.status} ${response.statusText ?? ''}`.trim()
-        )
-        dispatch(
-            setClientCapability(
-                externalRestrictedCapability(alive, response.status)
-            )
-        )
-        return null
-    }
+    const admin = await probeProperties(webservice, 'admin')
+    const client = await probeProperties(webservice, 'client')
+    const clientProperties = (client.properties ?? []).map((p) => p.name)
+    const capability = admin.properties
+        ? externalAdminCapability(alive)
+        : externalRestrictedCapability(alive, admin.status)
+    dispatch(setClientCapability({ ...capability, clientProperties }))
 
-    dispatch(setClientCapability(externalAdminCapability(alive)))
-    return propertiesXmlToJson(await response.text())
+    if (!admin.properties && !client.properties) {
+        return null
+    }
+    // Client values override the global ones for the same property
+    const byName = new Map<string, EngineProperty>()
+    for (const p of admin.properties ?? []) byName.set(p.name, p)
+    for (const p of client.properties ?? []) byName.set(p.name, p)
+    return Array.from(byName.values())
 }
 
 function syncAdminProperties(
@@ -245,7 +255,7 @@ export function useWebservice(
                         dispatch(save())
                     }
                     dispatch(setAlive(alive))
-                    const properties = await fetchAdminPropertiesIfAllowed(
+                    const properties = await fetchEngineProperties(
                         newWebservice,
                         alive,
                         dispatch,
@@ -256,10 +266,18 @@ export function useWebservice(
                         // The embedded engine gets the TTS config at launch
                         // (-Dorg.daisy.pipeline.tts.config); an external engine
                         // only gets it from us, so send it on connect.
-                        if (selectEngineMode(getState()) === 'external') {
+                        const ttsConfigScope = selectPropertyScope(
+                            getState(),
+                            'org.daisy.pipeline.tts.config'
+                        )
+                        if (
+                            selectEngineMode(getState()) === 'external' &&
+                            ttsConfigScope
+                        ) {
                             await pipelineAPI
                                 .setTtsConfigProperty(
-                                    getState().settings.ttsConfig
+                                    getState().settings.ttsConfig,
+                                    ttsConfigScope
                                 )(newWebservice)
                                 .catch((e) =>
                                     error(

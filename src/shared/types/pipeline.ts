@@ -160,7 +160,14 @@ export type PipelineClientCapability = {
     authentication: PipelineClientAuthentication
     role: PipelineClientRole
     canUseAdminEndpoints: boolean
+    // Names of the properties this client can set for itself through the
+    // engine's per-client /properties endpoint (empty if not available)
+    clientProperties?: string[]
 }
+
+// Where a property is read and written on the engine: 'client' is the
+// per-client /properties endpoint, 'admin' is the global /admin/properties
+export type PropertyScope = 'admin' | 'client'
 
 export enum Priority {
     LOW = 'low',

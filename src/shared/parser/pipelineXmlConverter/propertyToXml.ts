@@ -9,10 +9,16 @@ import { ttsConfigToXml } from './ttsConfigToXml'
  * @returns {string} an xml string that can be sent to a DP2 1.14.17+ engine for property
  * update
  */
+const escapeAttr = (value: string) =>
+    value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/"/g, '&quot;')
+
 function propertyToXml(prop: EngineProperty): string {
-    return `<property xmlns="http://www.daisy.org/ns/pipeline/data" name="${
+    return `<property xmlns="http://www.daisy.org/ns/pipeline/data" name="${escapeAttr(
         prop.name
-    }" value="${prop.value == null ? '' : prop.value}"/>`
+    )}" value="${escapeAttr(prop.value == null ? '' : String(prop.value))}"/>`
 }
 
 function ttsConfigPropertyToXml(ttsConfig: TtsConfig): string {

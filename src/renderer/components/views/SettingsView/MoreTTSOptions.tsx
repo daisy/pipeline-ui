@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { setProperties } from 'shared/data/slices/pipeline'
+import { propertyScope, setProperties } from 'shared/data/slices/pipeline'
+import { useWindowStore } from 'renderer/store'
 import { TtsEngineState } from 'shared/types'
 import { SingleFileInput } from 'renderer/components/Widgets/SingleFileInput'
 import { X } from 'renderer/components/Widgets/SvgIcons'
@@ -58,6 +59,15 @@ export function MoreTTSOptions({
     ttsEnginesStates: { [key: string]: TtsEngineState }
     disabled?: boolean
 }) {
+    const { pipeline, settings } = useWindowStore()
+    // The timeout tolerance can only be set by an admin
+    const toleranceDisabled =
+        disabled ||
+        propertyScope(
+            settings.engineMode,
+            pipeline.clientCapability,
+            TTS_TIMEOUT_TOLERANCE_PROPERTY
+        ) === null
     // Clone array and objects in it to avoid updating the original props
     const [engineProperties, setEngineProperties] = useState<
         Array<{ key: string; value: string }>
@@ -157,7 +167,7 @@ export function MoreTTSOptions({
         setSpeechRateDisplay('100%')
     }
     let commitTimeoutTolerance = () => {
-        if (disabled) return
+        if (toleranceDisabled) return
         if (!isValidTimeoutTolerance(timeoutToleranceDisplay)) {
             setTimeoutToleranceDisplay(
                 propertyValue(
@@ -173,7 +183,7 @@ export function MoreTTSOptions({
         )
     }
     let resetTimeoutTolerance = () => {
-        if (disabled) return
+        if (toleranceDisabled) return
         setTimeoutToleranceDisplay(DEFAULT_TTS_TIMEOUT_TOLERANCE)
         onPropertyChange(
             TTS_TIMEOUT_TOLERANCE_PROPERTY,
@@ -314,7 +324,7 @@ export function MoreTTSOptions({
                                 type="number"
                                 min="1"
                                 step="0.1"
-                                disabled={disabled}
+                                disabled={toleranceDisabled}
                                 value={timeoutToleranceDisplay}
                                 aria-describedby="tts-timeout-tolerance-info"
                                 aria-invalid={
@@ -334,7 +344,7 @@ export function MoreTTSOptions({
                             />
                             <button
                                 type="button"
-                                disabled={disabled}
+                                disabled={toleranceDisabled}
                                 onClick={resetTimeoutTolerance}
                             >
                                 Reset
@@ -342,6 +352,9 @@ export function MoreTTSOptions({
                         </div>
                         <p id="tts-timeout-tolerance-info" className="info">
                             Multiplies TTS timeout limits. Default: 1.0.
+                            {toleranceDisabled &&
+                                !disabled &&
+                                " Only the engine's administrator can change this."}
                         </p>
                     </div>
                 </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useWindowStore } from 'renderer/store'
+import { canSetProperties } from 'shared/data/slices/pipeline'
 import {
     ApplicationSettings,
     DefaultVoiceTableThreshold,
@@ -103,10 +104,12 @@ export function SettingsView(
     //     SelectedMenuItem.General
     // )
     const requestedSection = props.selectedItem ?? SettingsMenuItem.General
-    const canUseAdminEndpoints =
-        !BUILD_ENABLE_EXTERNAL_ENGINE ||
-        settings.engineMode !== 'external' ||
-        (pipeline.clientCapability?.canUseAdminEndpoints ?? false)
+    // On an external engine, settings are disabled only when the client can
+    // set no engine property at all (old engine and not an admin)
+    const canSetEngineProperties = canSetProperties(
+        settings.engineMode,
+        pipeline.clientCapability
+    )
     let selectedSection: string = requestedSection
     if (
         !BUILD_ENABLE_EXTERNAL_ENGINE &&
@@ -126,7 +129,7 @@ export function SettingsView(
     ) {
         selectedSection = preferredVoicesSection(props.voiceLang)
     }
-    const adminSettingsDisabled = !canUseAdminEndpoints
+    const adminSettingsDisabled = !canSetEngineProperties
     const setSelectedSection = (section: string) => {
         // see the routes/index.tsx for the corresponding hash router
         window.location.hash = '#/settings' + section

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TTSEngineStatusIcon } from 'renderer/components/Widgets/SvgIcons'
 import { useWindowStore } from 'renderer/store'
-import { setProperties } from 'shared/data/slices/pipeline'
+import { propertyScope, setProperties } from 'shared/data/slices/pipeline'
 import { EngineProperty, KeyValue, PipelineStatus } from 'shared/types'
 // @ts-ignore
 import { TTSEngines, cloudEngineIds, enginePropertyKeys } from './TTSEngines'
@@ -56,7 +56,12 @@ export function TTSEngineSettings({
         props: Array<KeyValue>
     ) => void
 }) {
-    const { pipeline } = useWindowStore()
+    const { pipeline, settings } = useWindowStore()
+    // Some options (e.g. reserved threads) can only be set by an admin
+    const canEdit = (name: string) =>
+        !disabled &&
+        propertyScope(settings.engineMode, pipeline.clientCapability, name) !==
+            null
     const engineId = TTS_PREFIX + engineKey
     const engineState = pipeline.ttsEnginesStates?.[engineKey]
     const engineName =
@@ -91,7 +96,7 @@ export function TTSEngineSettings({
     useEffect(() => setDraft({}), [engineKey])
 
     const commit = (name: string, value: string) => {
-        if (disabled) return
+        if (!canEdit(name)) return
         value = value.trim()
         setDraft(({ [name]: _, ...rest }) => rest)
         if (value == savedValue(name)) return
@@ -109,14 +114,16 @@ export function TTSEngineSettings({
         const known = knownOptions[suffix]
         const id = `tts-option-${p.name}`
         const value = draft[p.name] ?? savedValue(p.name)
-        const descId = p.desc ? `${id}-desc` : undefined
+        const editable = canEdit(p.name)
+        const descId =
+            p.desc || !editable ? `${id}-desc` : undefined
         return (
             <div className="field" key={p.name}>
                 <label htmlFor={id}>{known?.label ?? humanize(suffix)}</label>
                 {known?.choices ? (
                     <select
                         id={id}
-                        disabled={disabled}
+                        disabled={!editable}
                         aria-describedby={descId}
                         value={value}
                         onChange={(e) => commit(p.name, e.target.value)}
@@ -135,7 +142,7 @@ export function TTSEngineSettings({
                         id={id}
                         type={known?.type ?? 'text'}
                         min={known?.min}
-                        disabled={disabled}
+                        disabled={!editable}
                         aria-describedby={descId}
                         value={value}
                         onChange={(e) =>
@@ -151,9 +158,12 @@ export function TTSEngineSettings({
                         }}
                     />
                 )}
-                {p.desc && (
+                {(p.desc || !editable) && (
                     <p id={descId} className="info">
                         {p.desc}
+                        {!editable &&
+                            !disabled &&
+                            `${p.desc ? ' ' : ''}Only the engine's administrator can change this.`}
                     </p>
                 )}
             </div>
@@ -235,8 +245,8 @@ export function TTSEngineSettings({
                 <h3 id="tts-engine-options">Options</h3>
                 {disabled ? (
                     <p className="info">
-                        Engine options can only be changed when the app can use
-                        the engine's admin endpoints.
+                        This engine doesn't let the app change its options.
+                        Ask the engine's administrator.
                     </p>
                 ) : options.length == 0 ? (
                     <p className="info">

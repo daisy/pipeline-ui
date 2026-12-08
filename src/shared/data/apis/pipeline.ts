@@ -21,7 +21,11 @@ import {
     NamedResult,
     TtsConfig,
     EngineProperty,
+    PropertyScope,
 } from 'shared/types'
+
+const propertiesPath = (scope: PropertyScope) =>
+    scope === 'client' ? '/properties' : '/admin/properties'
 
 import { jobResponseXmlToJson } from 'shared/parser/pipelineXmlConverter/jobResponseToJson'
 import { propertiesXmlToJson } from 'shared/parser/pipelineXmlConverter/propertiesXmlToJson'
@@ -299,21 +303,23 @@ export class PipelineAPI {
             }
         )
     }
-    // New /admin/properties endpoint : https://github.com/daisy/pipeline-ui/issues/178
+    // Engine properties. 'admin' is the global /admin/properties endpoint
+    // (#178); 'client' is the per-client /properties endpoint (#315), whose
+    // values only apply to this client's jobs.
     fetchProperties() {
         return this.createPipelineFetchFunction(
             (ws) => `${baseurl(ws)}/admin/properties`,
             (text) => propertiesXmlToJson(text)
         )
     }
-    requestProperties() {
+    requestProperties(scope: PropertyScope = 'admin') {
         return this.createPipelineRequestFunction(
-            (ws) => `${baseurl(ws)}/admin/properties`
+            (ws) => `${baseurl(ws)}${propertiesPath(scope)}`
         )
     }
-    setProperty(prop: EngineProperty) {
+    setProperty(prop: EngineProperty, scope: PropertyScope = 'admin') {
         return this.createPipelineFetchFunction(
-            (ws) => `${baseurl(ws)}/admin/properties/${prop.name}`,
+            (ws) => `${baseurl(ws)}${propertiesPath(scope)}/${prop.name}`,
             (text) => null, //this.info('Property', prop.name, 'successfully set to', text),
             {
                 method: 'PUT',
@@ -321,10 +327,10 @@ export class PipelineAPI {
             }
         )
     }
-    setTtsConfigProperty(ttsConfig: TtsConfig) {
+    setTtsConfigProperty(ttsConfig: TtsConfig, scope: PropertyScope = 'admin') {
         return this.createPipelineFetchFunction(
             (ws) =>
-                `${baseurl(ws)}/admin/properties/org.daisy.pipeline.tts.config`,
+                `${baseurl(ws)}${propertiesPath(scope)}/org.daisy.pipeline.tts.config`,
             (text) => null,
             {
                 method: 'PUT',

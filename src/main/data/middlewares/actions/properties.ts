@@ -1,7 +1,9 @@
 import { PayloadAction } from '@reduxjs/toolkit'
+import { info } from 'electron-log'
 import { pipelineAPI } from 'main/data/apis/pipeline'
 import {
-    selectCanUseAdminEndpoints,
+    selectCanSetProperties,
+    selectPropertyScope,
     selectWebservice,
     selectProperties,
     selectScripts,
@@ -25,7 +27,7 @@ export function setProperties(
     dispatch,
     getState: GetStateFunction
 ) {
-    if (action.payload.sendToAPI && !selectCanUseAdminEndpoints(getState())) {
+    if (action.payload.sendToAPI && !selectCanSetProperties(getState())) {
         return
     }
 
@@ -117,7 +119,12 @@ export function setProperties(
                 prop.href = currProp.href
             }
             if (action.payload.sendToAPI) {
-                return pipelineAPI.setProperty(prop)(webservice)
+                const scope = selectPropertyScope(getState(), prop.name)
+                if (!scope) {
+                    info('Not allowed to set the engine property', prop.name)
+                    return
+                }
+                return pipelineAPI.setProperty(prop, scope)(webservice)
             }
         })
     )

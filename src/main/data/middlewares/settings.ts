@@ -13,7 +13,7 @@ import { ttsConfigToXml } from 'shared/parser/pipelineXmlConverter/ttsConfigToXm
 import { RootState } from 'shared/types/store'
 import { pipelineAPI } from '../apis/pipeline'
 import {
-    selectCanUseAdminEndpoints,
+    selectPropertyScope,
     selectWebservice,
 } from 'shared/data/slices/pipeline'
 import { settingsFile } from '../settings'
@@ -73,13 +73,15 @@ export function settingsMiddleware({ getState, dispatch }) {
                             //console.log("wrote file, setting engine property")
                             const webservice = selectWebservice(getState())
                             let ttsConfig = selectTtsConfig(getState())
-                            if (
-                                webservice &&
-                                selectCanUseAdminEndpoints(getState())
-                            ) {
-                                pipelineAPI.setTtsConfigProperty(ttsConfig)(
-                                    webservice
-                                )
+                            const scope = selectPropertyScope(
+                                getState(),
+                                'org.daisy.pipeline.tts.config'
+                            )
+                            if (webservice && scope) {
+                                pipelineAPI.setTtsConfigProperty(
+                                    ttsConfig,
+                                    scope
+                                )(webservice)
                             }
                         }
                     )

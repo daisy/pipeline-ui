@@ -98,6 +98,8 @@ module.exports = {
         provider: 'github',
         releaseType: 'draft',
     },
+    // Keep only the packaged architecture's ffmpeg for the web book module
+    afterPack: 'buildtools/webbook-afterpack.js',
     afterSign: 'buildtools/notarize.js',
     asarUnpack: ['resources/daisy-pipeline'],
     nsis: {

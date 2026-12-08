@@ -1,5 +1,5 @@
 const { defineConfig } = require('electron-vite')
-const { basename, resolve } = require('path')
+const { basename, resolve, sep } = require('path')
 const { cpSync, existsSync, readdirSync, rmSync } = require('fs')
 const react = require('@vitejs/plugin-react')
 
@@ -23,6 +23,12 @@ const enableExternalEngine = featureFlagEnabled('ENABLE_EXTERNAL_ENGINE')
 const enableWebbook = featureFlagEnabled('ENABLE_WEBBOOK')
 // Its jars, under the current name and the old one (epub-to-webbook)
 const isWebbookJar = (name) => /^epub3?-to-webbook-.*\.jar$/.test(name)
+// The engine folder with what it needs to run (ffmpeg)
+const webbookDir = resolve(APP_CONFIG.FOLDERS.RESOURCES, 'daisy-pipeline', 'webbook')
+const isWebbookFile = (file) =>
+    isWebbookJar(basename(file)) ||
+    resolve(file) === webbookDir ||
+    resolve(file).startsWith(webbookDir + sep)
 
 const buildVersion = isExperimentalReleaseBuild
     ? (() => {
@@ -75,8 +81,7 @@ module.exports = defineConfig({
                             recursive: true,
                             // Leave the web book module out unless enabled
                             filter: (file) =>
-                                enableWebbook ||
-                                !isWebbookJar(basename(file)),
+                                enableWebbook || !isWebbookFile(file),
                         })
                         if (!enableWebbook) {
                             // Remove a copy left by an earlier build
@@ -90,6 +95,10 @@ module.exports = defineConfig({
                                         rmSync(resolve(modules, name))
                                     )
                             }
+                            rmSync(
+                                resolve('out/resources/daisy-pipeline/webbook'),
+                                { recursive: true, force: true }
+                            )
                         }
                     } else {
                         console.warn('Resources not found, skipping copy:', src)

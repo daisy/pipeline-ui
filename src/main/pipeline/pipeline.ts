@@ -31,6 +31,29 @@ import {
 import * as portscanner from 'portscanner'
 
 /**
+ * What the web book module (epub3-to-webbook) needs to run its converter, if
+ * this build has it (bin/modules/prebuild/webbook-module.js): Node, which is
+ * this app's Electron run as Node, and the bundled ffmpeg.
+ */
+export function webbookEnvironment(
+    pipelineHome: string
+): { [name: string]: string } {
+    const ffmpeg = resolve(
+        pipelineHome,
+        'webbook',
+        'ffmpeg',
+        `${process.platform}-${process.arch}`,
+        process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
+    )
+    if (!existsSync(ffmpeg)) return {}
+    return {
+        WEBBOOK_NODE: process.execPath,
+        ELECTRON_RUN_AS_NODE: '1',
+        WEBBOOK_FFMPEG: ffmpeg,
+    }
+}
+
+/**
  * Local DAISY Pipeline 2 management class
  */
 export interface EngineController {
@@ -530,8 +553,15 @@ Then close the program using the port and restart this application.`,
                 `Launching the local pipeline with the following command :
 ${command} ${args.join(' ')}`
             )
+            const webbookEnv = webbookEnvironment(this.props.pipelineHome)
+            if (Object.keys(webbookEnv).length > 0) {
+                this.pushMessage(
+                    `Web book module: Node ${webbookEnv.WEBBOOK_NODE}, ffmpeg ${webbookEnv.WEBBOOK_FFMPEG}`
+                )
+            }
             this.instance = spawn(command, args, {
                 cwd: this.props.pipelineHome,
+                env: { ...process.env, ...webbookEnv },
             })
             // NP Replace stdout analysis by webservice monitoring
             this.instance.stdout.on('data', (data) => {

@@ -33,7 +33,7 @@ const zlib = require('zlib')
 const RELEASE = {
     url: 'https://github.com/daisy/accessible-books-in-browsers/releases/download/pipeline-module-v0.1.0/epub3-to-webbook-0.1.0.jar',
     file: 'epub3-to-webbook-0.1.0.jar',
-    sha256: 'd30168e0a744a38a980ea0d1829972c61bbb83aa0aaf327edce16fb130410727',
+    sha256: '2aafb24d75b27abb8e4e612d864dac94785d2f41c6f079e2f03126b986da9bdb',
 }
 
 // ffmpeg builds from ffmpeg-static (GPL), the same release the converter's

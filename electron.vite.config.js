@@ -1,6 +1,6 @@
 const { defineConfig } = require('electron-vite')
-const { resolve } = require('path')
-const { cpSync, existsSync } = require('fs')
+const { basename, resolve } = require('path')
+const { cpSync, existsSync, readdirSync, rmSync } = require('fs')
 const react = require('@vitejs/plugin-react')
 
 const { APP_CONFIG } = require('./app.config')
@@ -19,6 +19,10 @@ const featureFlagEnabled = (name) =>
 
 const enableOcr = featureFlagEnabled('ENABLE_OCR')
 const enableExternalEngine = featureFlagEnabled('ENABLE_EXTERNAL_ENGINE')
+// The EPUB to web book engine module (bin/modules/prebuild/webbook-module.js)
+const enableWebbook = featureFlagEnabled('ENABLE_WEBBOOK')
+// Its jars, under the current name and the old one (epub-to-webbook)
+const isWebbookJar = (name) => /^epub3?-to-webbook-.*\.jar$/.test(name)
 
 const buildVersion = isExperimentalReleaseBuild
     ? (() => {
@@ -43,6 +47,7 @@ console.log('Build options:')
 console.log('  LOG_LEVEL:              ', process.env.LOG_LEVEL || '(default: info)')
 console.log('  ENABLE_OCR:             ', enableOcr)
 console.log('  ENABLE_EXTERNAL_ENGINE: ', enableExternalEngine)
+console.log('  ENABLE_WEBBOOK:         ', enableWebbook)
 console.log('  BUILD_VERSION:          ', buildVersion || '(from package.json)')
 console.log('  BUILD_DETAILS:          ', buildDescription || '(none)')
 
@@ -68,7 +73,24 @@ module.exports = defineConfig({
                     if (existsSync(src)) {
                         cpSync(src, resolve('out/resources'), {
                             recursive: true,
+                            // Leave the web book module out unless enabled
+                            filter: (file) =>
+                                enableWebbook ||
+                                !isWebbookJar(basename(file)),
                         })
+                        if (!enableWebbook) {
+                            // Remove a copy left by an earlier build
+                            const modules = resolve(
+                                'out/resources/daisy-pipeline/modules'
+                            )
+                            if (existsSync(modules)) {
+                                readdirSync(modules)
+                                    .filter(isWebbookJar)
+                                    .forEach((name) =>
+                                        rmSync(resolve(modules, name))
+                                    )
+                            }
+                        }
                     } else {
                         console.warn('Resources not found, skipping copy:', src)
                     }

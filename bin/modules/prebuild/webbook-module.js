@@ -1,9 +1,13 @@
 /**
- * Add the EPUB to web book module (daisy/accessible-books-in-browsers) to the
- * bundled engine, so that its script is in the engine's script list.
+ * Add the EPUB 3 to web book module (daisy/accessible-books-in-browsers) to the
+ * bundled engine, so that its script (epub3-to-webbook) is in the engine's
+ * script list.
  *
  * The app puts every jar in the engine's `modules` folder on the classpath
  * (src/main/pipeline/pipeline.ts), so copying the jar there is enough.
+ *
+ * Only experimental builds ship it: electron.vite.config.js leaves the jar out
+ * of the app unless ENABLE_WEBBOOK is on (dev, debug and experimental builds).
  *
  * Usage: node bin/modules/prebuild/webbook-module.js <engine folder>
  *
@@ -18,10 +22,13 @@ const path = require('path')
 
 // The release asset to bundle. Update all three together.
 const RELEASE = {
-    url: '', // e.g. https://github.com/daisy/accessible-books-in-browsers/releases/download/<tag>/<file>.jar
-    file: '', // the jar's file name
-    sha256: '', // shasum -a 256 <file>.jar
+    url: 'https://github.com/daisy/accessible-books-in-browsers/releases/download/pipeline-module-v0.1.0/epub3-to-webbook-0.1.0.jar',
+    file: 'epub3-to-webbook-0.1.0.jar',
+    sha256: 'd30168e0a744a38a980ea0d1829972c61bbb83aa0aaf327edce16fb130410727',
 }
+
+// The module's jars, under its current name and its old one (epub-to-webbook)
+const isModuleJar = (name) => /^epub3?-to-webbook-.*\.jar$/.test(name)
 
 async function main() {
     const engineDir = process.argv[2]
@@ -34,6 +41,10 @@ async function main() {
     }
     const modulesDir = path.join(engineDir, 'modules')
     fs.mkdirSync(modulesDir, { recursive: true })
+    // Remove earlier copies, so that the engine loads only one
+    for (const name of fs.readdirSync(modulesDir).filter(isModuleJar)) {
+        fs.rmSync(path.join(modulesDir, name))
+    }
 
     const localJar = process.env.WEBBOOK_MODULE_JAR
     if (localJar) {

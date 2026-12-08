@@ -17,7 +17,10 @@ const isExperimentalReleaseBuild =
 const featureFlagEnabled = (name) =>
     process.env[name] !== undefined ? process.env[name] === 'true' : isDev
 
-const enableOcr = featureFlagEnabled('ENABLE_OCR')
+// Test snapshots (package.yml, [test-snapshot]) leave OCR out until the
+// engine's /ocr/scripts works again; dev snapshots and dev mode keep it
+const isTestSnapshot = process.env.TEST_SNAPSHOT === 'true'
+const enableOcr = !isTestSnapshot && featureFlagEnabled('ENABLE_OCR')
 const enableExternalEngine = featureFlagEnabled('ENABLE_EXTERNAL_ENGINE')
 // The EPUB to web book engine module (bin/modules/prebuild/webbook-module.js)
 const enableWebbook = featureFlagEnabled('ENABLE_WEBBOOK')
@@ -51,6 +54,7 @@ const buildDescription =
 
 console.log('Build options:')
 console.log('  LOG_LEVEL:              ', process.env.LOG_LEVEL || '(default: info)')
+console.log('  TEST_SNAPSHOT:          ', isTestSnapshot)
 console.log('  ENABLE_OCR:             ', enableOcr)
 console.log('  ENABLE_EXTERNAL_ENGINE: ', enableExternalEngine)
 console.log('  ENABLE_WEBBOOK:         ', enableWebbook)

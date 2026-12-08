@@ -6,9 +6,6 @@ import {
     selectPropertyScope,
     selectWebservice,
     selectProperties,
-    selectScripts,
-    setDatatypes,
-    setScripts,
     setTtsEngineState,
     setTtsVoices,
     setOcrServicesState,
@@ -265,64 +262,6 @@ export function setProperties(
                 (hasOcrProperties || !action.payload.sendToAPI)
             ) {
                 await refreshOcrServicesStates(dispatch, getState, webservice)
-            }
-            if (action.payload.sendToAPI && hasOcrProperties) {
-                const currentScripts = selectScripts(getState())
-                const currentScriptIds = new Set(
-                    currentScripts.map((s) => s.id)
-                )
-                const fetchScripts = pipelineAPI.fetchScripts()
-                for (let i = 0; i < 10; i++) {
-                    await new Promise((r) => setTimeout(r, 300))
-                    const scripts = await fetchScripts(webservice)
-                    if (
-                        scripts.length !== currentScripts.length ||
-                        scripts.some((s) => !currentScriptIds.has(s.id))
-                    ) {
-                        const newScripts = scripts.filter(
-                            (s) => !currentScriptIds.has(s.id)
-                        )
-                        const newDetailed = await Promise.all(
-                            newScripts.map((s) =>
-                                pipelineAPI.fetchScriptDetails(s)()
-                            )
-                        )
-                        // follow the engine's list both ways: drop scripts it
-                        // no longer lists (e.g. an OCR script after disconnecting)
-                        // and keep the details already loaded for the others
-                        const listedIds = new Set(scripts.map((s) => s.id))
-                        dispatch(
-                            setScripts([
-                                ...selectScripts(getState()).filter((s) =>
-                                    listedIds.has(s.id)
-                                ),
-                                ...newDetailed,
-                            ])
-                        )
-                        const currentDatatypeIds = new Set(
-                            getState().pipeline.datatypes.map((d) => d.id)
-                        )
-                        const datatypes =
-                            await pipelineAPI.fetchDatatypes()(webservice)
-                        const newDatatypes = datatypes.filter(
-                            (d) => !currentDatatypeIds.has(d.id)
-                        )
-                        const newDetailedDatatypes = await Promise.all(
-                            newDatatypes.map((d) =>
-                                pipelineAPI.fetchDatatypeDetails(d)()
-                            )
-                        )
-                        if (newDetailedDatatypes.length > 0) {
-                            dispatch(
-                                setDatatypes([
-                                    ...getState().pipeline.datatypes,
-                                    ...newDetailedDatatypes,
-                                ])
-                            )
-                        }
-                        return
-                    }
-                }
             }
         })
 }

@@ -38,9 +38,9 @@ const unknownClientCapability = {
 /**
  * Where to set a property on the engine, or null if this client can't set it.
  * The embedded engine uses the global admin properties. On an external engine,
- * per-client properties go to /properties, so that one user's keys and voices
- * don't apply to everyone on a shared server; only admin-only properties go
- * to /admin/properties.
+ * an admin's changes go to /admin/properties and apply to everyone. Other
+ * clients' changes go to their own /properties, so that one user's keys and
+ * voices don't apply to everyone on a shared server.
  */
 export function propertyScope(
     engineMode: string | undefined,
@@ -50,8 +50,8 @@ export function propertyScope(
     if (!BUILD_ENABLE_EXTERNAL_ENGINE || engineMode !== 'external') {
         return 'admin'
     }
-    if (capability?.clientProperties?.includes(name)) return 'client'
     if (capability?.canUseAdminEndpoints) return 'admin'
+    if (capability?.clientProperties?.includes(name)) return 'client'
     return null
 }
 

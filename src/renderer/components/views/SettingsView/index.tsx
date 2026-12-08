@@ -19,6 +19,7 @@ import { TTSEngineSettings } from './TTSEngineSettings'
 import { TTSEnginesOverview } from './TTSEnginesOverview'
 //@ts-ignore
 import { MoreTTSOptions } from './MoreTTSOptions'
+import { EngineScopeNote } from './EngineScopeNote'
 //@ts-ignore
 import { BrowseVoices } from './BrowseVoices'
 //@ts-ignore
@@ -424,6 +425,7 @@ export function SettingsView(
                       markup: (
                           <>
                               <h2>OCR</h2>
+                              <EngineScopeNote />
                               <AiEngines disabled={adminSettingsDisabled} />
                           </>
                       ),

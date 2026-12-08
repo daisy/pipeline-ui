@@ -4,6 +4,7 @@ import { useWindowStore } from 'renderer/store'
 import { TtsEngineState } from 'shared/types'
 import { SingleFileInput } from 'renderer/components/Widgets/SingleFileInput'
 import { X } from 'renderer/components/Widgets/SvgIcons'
+import { EngineScopeNote } from './EngineScopeNote'
 
 const { App } = window
 const TTS_TIMEOUT_TOLERANCE_PROPERTY =
@@ -193,6 +194,7 @@ export function MoreTTSOptions({
 
     return (
         <div className="more-tts-options">
+            <EngineScopeNote />
             <p>
                 These options apply to all engines. Engine-specific options are
                 on each engine's page (Text-to-speech, Engines).

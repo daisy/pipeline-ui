@@ -93,8 +93,9 @@ async function probeProperties(
 
 /**
  * Find out which properties this client can read and set, and return their
- * current values. On an external engine, per-client properties (/properties,
- * newer engines) take precedence over the global admin ones.
+ * current values. On an external engine, an admin uses the global admin
+ * properties; other clients use their per-client ones (/properties, newer
+ * engines).
  */
 async function fetchEngineProperties(
     webservice: Webservice,
@@ -120,7 +121,11 @@ async function fetchEngineProperties(
     if (!admin.properties && !client.properties) {
         return null
     }
-    // Client values override the global ones for the same property
+    // An admin works with the global values (see propertyScope)
+    if (admin.properties) {
+        return admin.properties
+    }
+    // A client's own values override the global ones for the same property
     const byName = new Map<string, EngineProperty>()
     for (const p of admin.properties ?? []) byName.set(p.name, p)
     for (const p of client.properties ?? []) byName.set(p.name, p)

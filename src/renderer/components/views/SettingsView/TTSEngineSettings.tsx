@@ -6,6 +6,7 @@ import { EngineProperty, KeyValue, PipelineStatus } from 'shared/types'
 // @ts-ignore
 import { TTSEngines, cloudEngineIds, enginePropertyKeys } from './TTSEngines'
 import { ttsEngineFallbackNames } from './types'
+import { EngineScopeNote } from './EngineScopeNote'
 
 const { App } = window
 
@@ -181,6 +182,7 @@ export function TTSEngineSettings({
     return (
         <div className="tts-engine-settings">
             <h2>{engineName}</h2>
+            <EngineScopeNote />
 
             <section aria-labelledby="tts-engine-status">
                 <h3 id="tts-engine-status">

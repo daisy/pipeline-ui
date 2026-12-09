@@ -1,3 +1,4 @@
+require('dotenv').config()
 const { defineConfig } = require('electron-vite')
 const { basename, resolve, sep } = require('path')
 const { cpSync, existsSync, readdirSync, rmSync } = require('fs')
@@ -33,6 +34,29 @@ const isWebbookFile = (file) =>
     resolve(file) === webbookDir ||
     resolve(file).startsWith(webbookDir + sep)
 
+// Usage insights (#346): OpenPanel credentials from the environment or .env,
+// exactly as OpenPanel shows them. The secret ships encoded, as in Ace
+// (src/main/telemetry/client.ts decodes it). Without them nothing is sent.
+const openPanelClientId = process.env.OPENPANEL_CLIENT_ID || ''
+const openPanelClientSecret = process.env.OPENPANEL_CLIENT_SECRET || ''
+const encodeOpenPanelSecret = (secret, clientId) => {
+    let sum = 0
+    for (let i = 0; i < clientId.length; i++) sum += clientId.charCodeAt(i)
+    const shift = (sum % 25) + 1
+    const shiftChar = (c) => {
+        const code = c.charCodeAt(0)
+        if (code >= 97 && code <= 122)
+            return String.fromCharCode(((code - 97 + shift) % 26) + 97)
+        if (code >= 48 && code <= 57)
+            return String.fromCharCode(((code - 48 + shift) % 10) + 48)
+        return c
+    }
+    return (
+        'sec_' + secret.replace(/^sec_/, '').split('').map(shiftChar).join('')
+    )
+}
+const hasOpenPanelCredentials = !!(openPanelClientId && openPanelClientSecret)
+
 const buildVersion = isExperimentalReleaseBuild
     ? (() => {
           const { releaseName } = getExperimentalReleaseInfo()
@@ -58,6 +82,10 @@ console.log('  TEST_SNAPSHOT:          ', isTestSnapshot)
 console.log('  ENABLE_OCR:             ', enableOcr)
 console.log('  ENABLE_EXTERNAL_ENGINE: ', enableExternalEngine)
 console.log('  ENABLE_WEBBOOK:         ', enableWebbook)
+console.log(
+    '  OPENPANEL credentials:  ',
+    hasOpenPanelCredentials ? 'set' : '(none: usage insights send nothing)'
+)
 console.log('  BUILD_VERSION:          ', buildVersion || '(from package.json)')
 console.log('  BUILD_DETAILS:          ', buildDescription || '(none)')
 
@@ -74,6 +102,18 @@ module.exports = defineConfig({
             BUILD_LOG_LEVEL: JSON.stringify(process.env.LOG_LEVEL),
             BUILD_ENABLE_OCR: enableOcr,
             BUILD_ENABLE_EXTERNAL_ENGINE: enableExternalEngine,
+            BUILD_VERSION: JSON.stringify(buildVersion),
+            BUILD_OPENPANEL_CLIENT_ID: JSON.stringify(
+                hasOpenPanelCredentials ? openPanelClientId : ''
+            ),
+            BUILD_OPENPANEL_CLIENT_SECRET: JSON.stringify(
+                hasOpenPanelCredentials
+                    ? encodeOpenPanelSecret(
+                          openPanelClientSecret,
+                          openPanelClientId
+                      )
+                    : ''
+            ),
         },
         plugins: [
             {

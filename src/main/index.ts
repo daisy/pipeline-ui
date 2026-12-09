@@ -6,6 +6,7 @@ import { makeAppSetup, makeAppWithSingleInstanceLock } from './factories'
 
 import {
     MainWindow,
+    MainWindowInstance,
     PipelineTray,
     registerAboutWindowCreationByIPC,
     registerSettingsWindowCreationByIPC,
@@ -37,6 +38,7 @@ import {
     openSettingsCommandFromArgv,
     registerSecondInstanceHandler,
 } from './second-instance'
+import { mainWindowReady, startTelemetry } from './telemetry'
 
 registerProcessDiagnostics()
 registerExternalFileOpenEvents()
@@ -48,11 +50,22 @@ makeAppWithSingleInstanceLock(async () => {
     registerStoreIPC()
     // load theme from settings
     nativeTheme.themeSource = selectColorScheme(store.getState())
+    startTelemetry()
 
     // Main window creation when the app is not launched in silent mode
     await makeAppSetup(
         !process.argv.includes('--hidden') ? MainWindow : async () => null
     )
+
+    if (MainWindowInstance && !MainWindowInstance.isDestroyed()) {
+        if (MainWindowInstance.webContents.isLoading()) {
+            MainWindowInstance.webContents.once('did-finish-load', () =>
+                mainWindowReady(MainWindowInstance)
+            )
+        } else {
+            mainWindowReady(MainWindowInstance)
+        }
+    }
 
     registerSettingsWindowCreationByIPC()
     registerAboutWindowCreationByIPC()

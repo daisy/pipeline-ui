@@ -53,6 +53,10 @@ A user interface for the DAISY Pipeline 2
 
 
 
+## Anonymous usage data
+
+If you agree, the app sends anonymous usage data to DAISY (which conversions are run, how long they take, and the app, engine and system versions). Never your name, email or file content. You can turn it on or off at any time in Settings › Behavior. The data is collected with [OpenPanel](https://openpanel.dev).
+
 ## Other
 
 See the [developer documentation](https://github.com/daisy/pipeline-ui/wiki/Developer-documentation)

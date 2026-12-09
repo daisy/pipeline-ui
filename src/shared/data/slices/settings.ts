@@ -12,6 +12,7 @@ import {
     ScriptFrequency,
     ScriptOptionOverrides,
     TtsConfig,
+    UsageInsightsSettings,
 } from 'shared/types'
 import { RootState } from 'shared/types/store'
 
@@ -215,6 +216,33 @@ export const settings = createSlice({
         ) => {
             state.voiceTableThreshold = action.payload
         },
+        setUsageInsightsConsent: (
+            state: ApplicationSettings,
+            action: PayloadAction<boolean>
+        ) => {
+            state.usageInsights = {
+                ...state.usageInsights,
+                consent: action.payload,
+            }
+        },
+        setUsageInsightsAskedVersion: (
+            state: ApplicationSettings,
+            action: PayloadAction<string>
+        ) => {
+            state.usageInsights = {
+                ...state.usageInsights,
+                askedVersion: action.payload,
+            }
+        },
+        setUsageInsightsLastVersion: (
+            state: ApplicationSettings,
+            action: PayloadAction<string>
+        ) => {
+            state.usageInsights = {
+                ...state.usageInsights,
+                lastVersion: action.payload,
+            }
+        },
     },
 })
 
@@ -241,6 +269,9 @@ export const {
     setSuggestOptionValues,
     setLastUsedScriptOptionOverrides,
     setVoiceTableThreshold,
+    setUsageInsightsConsent,
+    setUsageInsightsLastVersion,
+    setUsageInsightsAskedVersion,
 } = settings.actions
 
 export const selectors = {
@@ -269,6 +300,8 @@ export const selectors = {
     selectLastUsedScriptOptionOverrides: (s: RootState) =>
         s.settings.lastUsedScriptOptionOverrides,
     selectVoiceTableThreshold: (s: RootState) => s.settings.voiceTableThreshold,
+    selectUsageInsights: (s: RootState): UsageInsightsSettings =>
+        s.settings.usageInsights ?? {},
 }
 // prettier-ignore
 export const {
@@ -290,4 +323,5 @@ export const {
     selectVoiceTableThreshold,
     selectConfirmOnCloseFinishedJob,
     selectContextMenuValidationChecksAccessibility,
+    selectUsageInsights,
 } = selectors

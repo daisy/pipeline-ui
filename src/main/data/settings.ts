@@ -76,6 +76,7 @@ export function readSettings() {
         lastUsedScriptOptionOverrides: [],
         voiceTableThreshold: DefaultVoiceTableThreshold,
         logLevel: 'info',
+        usageInsights: {},
     }
     try {
         if (existsSync(settingsFile)) {

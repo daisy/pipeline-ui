@@ -48,6 +48,16 @@ export type ScriptOptionOverrides = {
 
 export type EngineConnectionMode = 'embedded' | 'external'
 
+/** Anonymous usage data sent to DAISY (#346), opt-in */
+export type UsageInsightsSettings = {
+    // undefined until the user answers; false is final unless changed in Settings
+    consent?: boolean
+    // the app version the first_launch event was last sent for
+    lastVersion?: string
+    // the app version the consent question was last asked in
+    askedVersion?: string
+}
+
 export type ExternalEngineConfig = {
     webservice: Webservice
     authId?: string
@@ -87,6 +97,7 @@ export type ApplicationSettings = {
     lastUsedScriptOptionOverrides: Array<ScriptOptionOverrides>
     voiceTableThreshold: number
     logLevel?: 'error' | 'warn' | 'info' | 'verbose' | 'debug' | 'silly'
+    usageInsights?: UsageInsightsSettings
 }
 
 export function migrateSettings(

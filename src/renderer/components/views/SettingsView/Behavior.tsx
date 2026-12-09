@@ -4,6 +4,7 @@ import {
     setClosingMainWindowAction,
     setConfirmOnCloseFinishedJob,
     setContextMenuValidationChecksAccessibility,
+    setUsageInsightsConsent,
 } from 'shared/data/slices/settings'
 import { ClosingMainWindowAction } from 'shared/types'
 import { PLATFORM } from 'shared/constants'
@@ -26,6 +27,12 @@ export function Behavior({ newSettings }) {
         )
         App.store.dispatch(save())
     }
+
+    const usageInsightsChanged = (e) => {
+        App.store.dispatch(setUsageInsightsConsent(e.target.checked))
+        App.store.dispatch(save())
+    }
+    const sharingUsageData = newSettings.usageInsights?.consent === true
 
     const ClosingActionChanged = (e) => {
         App.store.dispatch(
@@ -109,6 +116,29 @@ export function Behavior({ newSettings }) {
                     />
                 </div>
             )}
+            <div className="field">
+                <label htmlFor="usageInsightsConsent">
+                    Share anonymous usage data
+                </label>
+                <span className="description" id="usageInsightsDescription">
+                    Sharing anonymous usage data helps DAISY improve your
+                    experience with the Pipeline App. Personal and/or
+                    identifying information is never shared. Your files are
+                    never shared.
+                </span>
+                <span className="description" id="usageInsightsStatus">
+                    {sharingUsageData
+                        ? 'Current setting: sharing anonymous usage data.'
+                        : 'Current setting: not sharing anonymous usage data.'}
+                </span>
+                <input
+                    type="checkbox"
+                    id="usageInsightsConsent"
+                    aria-describedby="usageInsightsDescription usageInsightsStatus"
+                    checked={sharingUsageData}
+                    onChange={usageInsightsChanged}
+                />
+            </div>
             {/* insert local pipeline settings form part here */}
             {/* insert remote pipeline settings form part here */}
         </>

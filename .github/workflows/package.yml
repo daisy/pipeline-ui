@@ -66,12 +66,20 @@ jobs:
         if: runner.os == 'macOS'
         env:
           TEST_SNAPSHOT: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[test-snapshot]') }}
+          # Usage insights: snapshots report to the test OpenPanel project.
+          # The secret as OpenPanel shows it; the build encodes it.
+          OPENPANEL_CLIENT_ID: ${{ secrets.OPENPANEL_TEST_CLIENT_ID }}
+          OPENPANEL_CLIENT_SECRET: ${{ secrets.OPENPANEL_TEST_CLIENT_SECRET }}
         run: yarn dist-debug:mac
 
       - name: Build and package debug (Windows)
         if: runner.os == 'Windows'
         env:
           TEST_SNAPSHOT: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[test-snapshot]') }}
+          # Usage insights: snapshots report to the test OpenPanel project.
+          # The secret as OpenPanel shows it; the build encodes it.
+          OPENPANEL_CLIENT_ID: ${{ secrets.OPENPANEL_TEST_CLIENT_ID }}
+          OPENPANEL_CLIENT_SECRET: ${{ secrets.OPENPANEL_TEST_CLIENT_SECRET }}
         run: yarn dist-debug:win
 
       - name: Store maven.log

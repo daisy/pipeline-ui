@@ -28,9 +28,21 @@ const patterns: Array<[RegExp, string]> = [
     [/("secret"\s*:\s*")[^"]+/gi, `$1${MASK}`],
 ]
 
+// Exact values to mask wherever they appear (e.g. the OpenPanel secret)
+const redactedValues = new Set<string>()
+
+/** Mask this value in every later log message */
+export function addRedactedValue(value: string) {
+    if (value) redactedValues.add(value)
+}
+
 /** Mask API keys and secrets in a log message */
 export function redactSecrets(text: string): string {
-    return patterns.reduce((t, [re, by]) => t.replace(re, by), text)
+    let redacted = patterns.reduce((t, [re, by]) => t.replace(re, by), text)
+    for (const value of redactedValues) {
+        redacted = redacted.split(value).join(MASK)
+    }
+    return redacted
 }
 
 function redactItem(item: unknown): unknown {

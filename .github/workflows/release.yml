@@ -225,7 +225,7 @@ jobs:
       - name: Build installers (macOS)
         if: runner.os == 'macOS'
         env:
-          # Usage insights: the release OpenPanel project
+          # Usage insights (events carry build_type: release)
           OPENPANEL_CLIENT_ID: ${{ secrets.OPENPANEL_CLIENT_ID }}
           OPENPANEL_CLIENT_SECRET: ${{ secrets.OPENPANEL_CLIENT_SECRET }}
         run: yarn dist-signed:mac
@@ -255,9 +255,9 @@ jobs:
       - name: Build experimental release installers (macOS)
         if: runner.os == 'macOS'
         env:
-          # Usage insights: the test OpenPanel project, like snapshots
-          OPENPANEL_CLIENT_ID: ${{ secrets.OPENPANEL_TEST_CLIENT_ID }}
-          OPENPANEL_CLIENT_SECRET: ${{ secrets.OPENPANEL_TEST_CLIENT_SECRET }}
+          # Usage insights (events carry build_type: experimental)
+          OPENPANEL_CLIENT_ID: ${{ secrets.OPENPANEL_CLIENT_ID }}
+          OPENPANEL_CLIENT_SECRET: ${{ secrets.OPENPANEL_CLIENT_SECRET }}
         run: |
           yarn clean
           yarn release-experimental:mac
@@ -320,7 +320,7 @@ jobs:
       - name: Build installer (Windows)
         if: runner.os == 'Windows'
         env:
-          # Usage insights: the release OpenPanel project
+          # Usage insights (events carry build_type: release)
           OPENPANEL_CLIENT_ID: ${{ secrets.OPENPANEL_CLIENT_ID }}
           OPENPANEL_CLIENT_SECRET: ${{ secrets.OPENPANEL_CLIENT_SECRET }}
         run: yarn dist-signed:win
@@ -342,9 +342,9 @@ jobs:
       - name: Build experimental release installer (Windows)
         if: runner.os == 'Windows'
         env:
-          # Usage insights: the test OpenPanel project, like snapshots
-          OPENPANEL_CLIENT_ID: ${{ secrets.OPENPANEL_TEST_CLIENT_ID }}
-          OPENPANEL_CLIENT_SECRET: ${{ secrets.OPENPANEL_TEST_CLIENT_SECRET }}
+          # Usage insights (events carry build_type: experimental)
+          OPENPANEL_CLIENT_ID: ${{ secrets.OPENPANEL_CLIENT_ID }}
+          OPENPANEL_CLIENT_SECRET: ${{ secrets.OPENPANEL_CLIENT_SECRET }}
         run: |
           yarn clean
           yarn release-experimental:win

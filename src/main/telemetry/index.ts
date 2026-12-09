@@ -251,6 +251,7 @@ export function startTelemetry() {
         schema_version: SCHEMA_VERSION,
         product_name: PRODUCT_NAME,
         product_version: productVersion(),
+        build_type: BUILD_TYPE,
         arch: arch(),
         os_release: release(),
         totalmem: totalmem(),

@@ -14,6 +14,7 @@ export type GlobalProperties = {
     schema_version: number
     product_name: string
     product_version: string
+    build_type: typeof BUILD_TYPE
     arch: string
     os_release: string
     totalmem: number

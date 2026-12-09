@@ -56,6 +56,17 @@ const encodeOpenPanelSecret = (secret, clientId) => {
     )
 }
 const hasOpenPanelCredentials = !!(openPanelClientId && openPanelClientSecret)
+// Sent with every usage insights event, to tell official releases apart from
+// test builds (all builds report to the same OpenPanel project)
+const buildType = isExperimentalReleaseBuild
+    ? 'experimental'
+    : isDevBuild && isTestSnapshot
+      ? 'test-snapshot'
+      : isDevBuild && isDev
+        ? 'dev'
+        : isDevBuild
+          ? 'snapshot'
+          : 'release'
 
 const buildVersion = isExperimentalReleaseBuild
     ? (() => {
@@ -86,6 +97,7 @@ console.log(
     '  OPENPANEL credentials:  ',
     hasOpenPanelCredentials ? 'set' : '(none: usage insights send nothing)'
 )
+console.log('  BUILD_TYPE:             ', buildType)
 console.log('  BUILD_VERSION:          ', buildVersion || '(from package.json)')
 console.log('  BUILD_DETAILS:          ', buildDescription || '(none)')
 
@@ -103,6 +115,7 @@ module.exports = defineConfig({
             BUILD_ENABLE_OCR: enableOcr,
             BUILD_ENABLE_EXTERNAL_ENGINE: enableExternalEngine,
             BUILD_VERSION: JSON.stringify(buildVersion),
+            BUILD_TYPE: JSON.stringify(buildType),
             BUILD_OPENPANEL_CLIENT_ID: JSON.stringify(
                 hasOpenPanelCredentials ? openPanelClientId : ''
             ),

@@ -108,16 +108,20 @@ jobs:
     permissions:
       contents: write
       issues: read
+    # The daisy org project whose "Testing" items go in the snapshot release notes.
+    # Set the repository variable SNAPSHOT_NOTES_PROJECT_NUMBER to change it without a commit.
+    env:
+      PROJECT_ORG: daisy
+      PROJECT_NUMBER: ${{ vars.SNAPSHOT_NOTES_PROJECT_NUMBER || '18' }}
+      PROJECT_STATUS_FIELD: Status
+      PROJECT_STATUS_VALUE: Testing
 
     steps:
       - name: Verify GH_PIPELINE_TOKEN can read Pipeline2 project
         env:
           GH_PIPELINE_TOKEN: ${{ secrets.GH_PIPELINE_TOKEN }}
-          PROJECT_ORG: daisy
-          PROJECT_NUMBER: 16
-          PROJECT_STATUS_FIELD: Status
-          PROJECT_STATUS_VALUE: Testing
         run: |
+          echo "Using daisy project $PROJECT_NUMBER for snapshot release notes"
           if [ -z "$GH_PIPELINE_TOKEN" ]; then
             echo "::error::GH_PIPELINE_TOKEN is not available to this workflow"
             exit 1
@@ -149,18 +153,18 @@ jobs:
             -f org="$PROJECT_ORG" \
             -F number="$PROJECT_NUMBER" \
             > "$RESPONSE"; then
-            echo "::error::GH_PIPELINE_TOKEN cannot read daisy project 16. Add read:project scope or Organization Projects: Read access."
+            echo "::error::GH_PIPELINE_TOKEN cannot read daisy project $PROJECT_NUMBER. Add read:project scope or Organization Projects: Read access."
             exit 1
           fi
 
           if jq -e '.errors and (.errors | length > 0)' "$RESPONSE" > /dev/null; then
             jq -r '.errors[].message' "$RESPONSE"
-            echo "::error::GH_PIPELINE_TOKEN cannot read daisy project 16. Add read:project scope or Organization Projects: Read access."
+            echo "::error::GH_PIPELINE_TOKEN cannot read daisy project $PROJECT_NUMBER. Add read:project scope or Organization Projects: Read access."
             exit 1
           fi
 
           if ! jq -e '.data.organization.projectV2 != null' "$RESPONSE" > /dev/null; then
-            echo "::error::Could not read daisy project 16 with GH_PIPELINE_TOKEN."
+            echo "::error::Could not read daisy project $PROJECT_NUMBER with GH_PIPELINE_TOKEN."
             exit 1
           fi
 
@@ -172,7 +176,7 @@ jobs:
               | .options[]
               | select(.name == $value)' \
             "$RESPONSE" > /dev/null; then
-            echo "::error::Project daisy/16 does not have a single-select '$PROJECT_STATUS_FIELD' option named '$PROJECT_STATUS_VALUE'."
+            echo "::error::Project daisy/$PROJECT_NUMBER does not have a single-select '$PROJECT_STATUS_FIELD' option named '$PROJECT_STATUS_VALUE'."
             exit 1
           fi
 
@@ -221,10 +225,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROJECT_GH_TOKEN: ${{ secrets.GH_PIPELINE_TOKEN }}
-          PROJECT_ORG: daisy
-          PROJECT_NUMBER: 16
-          PROJECT_STATUS_FIELD: Status
-          PROJECT_STATUS_VALUE: Testing
           REPO: ${{ github.repository }}
           RELEASE_NAME: ${{ steps.snapshot-metadata.outputs.release_name }}
           RELEASE_DESCRIPTION: ${{ steps.snapshot-metadata.outputs.release_description }}
@@ -262,7 +262,7 @@ jobs:
           fi
 
           if [ -z "$PROJECT_GH_TOKEN" ]; then
-            echo "::error::GH_PIPELINE_TOKEN is not available to read daisy project 16"
+            echo "::error::GH_PIPELINE_TOKEN is not available to read daisy project $PROJECT_NUMBER"
             exit 1
           fi
 
@@ -325,7 +325,7 @@ jobs:
 
             if jq -e '.errors and (.errors | length > 0)' "$PAGE" > /dev/null; then
               jq -r '.errors[].message' "$PAGE"
-              echo "::error::Failed to read daisy project 16 testing items."
+              echo "::error::Failed to read daisy project $PROJECT_NUMBER testing items."
               exit 1
             fi
 

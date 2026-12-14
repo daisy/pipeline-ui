@@ -22,6 +22,8 @@ When triggered by a push to `develop-engine-snapshot`, this workflow also create
 
 Snapshot release notes require `GH_PIPELINE_TOKEN` to read the Pipeline2 organization project. The token must have classic PAT `read:project` scope or fine-grained Organization Projects read access.
 
+The project is set by the repository variable `SNAPSHOT_NOTES_PROJECT_NUMBER` (Settings › Secrets and variables › Actions › Variables), the number in the project's URL `https://github.com/orgs/daisy/projects/<number>`. If the variable is not set, the workflow uses project 18. Change the variable when the project moves; no commit is needed. The project must have a single-select `Status` field with a `Testing` option.
+
 If the snapshot trigger requested a test snapshot, this workflow also creates a duplicate draft prerelease with the same `<version>-snapshot-<date>` title. The tag uses the form `test-snapshot-<date>`, with `-2`, `-3`, and so on appended if that date already has a test snapshot. Release assets use the same `daisy-pipeline-<version>-snapshot-<date>-experimental-<platform>.<ext>` names.
 
 ---

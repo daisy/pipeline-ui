@@ -10,6 +10,8 @@ const { App } = window
 const TTS_TIMEOUT_TOLERANCE_PROPERTY =
     'org.daisy.pipeline.tts.timeout.tolerance'
 const DEFAULT_TTS_TIMEOUT_TOLERANCE = '1.0'
+const TTS_FUZZY_PROPERTY = 'org.daisy.pipeline.tts.fuzzy'
+const DEFAULT_TTS_FUZZY = 'true'
 
 // Clone operation to ensure the full array is copied and avoid
 // having array of references to object we don't want to change
@@ -68,6 +70,16 @@ export function MoreTTSOptions({
             settings.engineMode,
             pipeline.clientCapability,
             TTS_TIMEOUT_TOLERANCE_PROPERTY
+        ) === null
+    // Fuzzy voice matching (#438): only offered when the engine has the
+    // property, so older engines aren't sent one they don't know
+    const engineHasFuzzy = !!pipeline.properties?.[TTS_FUZZY_PROPERTY]
+    const fuzzyDisabled =
+        disabled ||
+        propertyScope(
+            settings.engineMode,
+            pipeline.clientCapability,
+            TTS_FUZZY_PROPERTY
         ) === null
     // Clone array and objects in it to avoid updating the original props
     const [engineProperties, setEngineProperties] = useState<
@@ -313,6 +325,42 @@ export function MoreTTSOptions({
                     )}
                 </div>
             </div>
+            {engineHasFuzzy && (
+                <div className="field">
+                    <label htmlFor="tts-fuzzy">Fuzzy voice matching</label>
+                    <input
+                        type="checkbox"
+                        id="tts-fuzzy"
+                        disabled={fuzzyDisabled}
+                        aria-describedby="tts-fuzzy-info"
+                        checked={
+                            (propertyValue(
+                                engineProperties,
+                                TTS_FUZZY_PROPERTY
+                            ) ??
+                                pipeline.properties?.[TTS_FUZZY_PROPERTY]
+                                    ?.value ??
+                                DEFAULT_TTS_FUZZY) === 'true'
+                        }
+                        onChange={(e) => {
+                            if (fuzzyDisabled) return
+                            onPropertyChange(
+                                TTS_FUZZY_PROPERTY,
+                                e.target.checked ? 'true' : 'false'
+                            )
+                        }}
+                    />
+                    <p id="tts-fuzzy-info" className="info">
+                        Allow voices that don't exactly match the requested
+                        characteristics, and switching to another voice if one
+                        fails. Turn off to use only exactly matching voices,
+                        with no fallback, so the voices stay consistent.
+                        {fuzzyDisabled &&
+                            !disabled &&
+                            " Only the engine's administrator can change this."}
+                    </p>
+                </div>
+            )}
             <details className="advanced-tts-options">
                 <summary>Advanced</summary>
                 <div className="advanced-tts-fields">

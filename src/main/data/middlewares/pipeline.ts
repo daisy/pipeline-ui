@@ -68,8 +68,9 @@ export function pipelineMiddleware({ getState, dispatch }) {
                 actions.requestStylesheetParameters(action, dispatch, getState)
                 break
             case setTtsVoices.type: {
-                // Saved voices the OS has since renamed would otherwise
-                // show as unavailable: follow the rename.
+                // Saved voices the OS has since renamed, or whose TTS engine
+                // id changed (osx-speech -> osxspeech), would otherwise show
+                // as unavailable: follow the rename.
                 const updated = updateRenamedVoices(
                     getState().settings.ttsConfig,
                     action.payload

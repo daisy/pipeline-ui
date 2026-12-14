@@ -4,6 +4,28 @@ const sameVoice = (a: TtsVoice, b: TtsVoice) =>
     a.engine === b.engine && a.name === b.name
 
 /**
+ * Ids that the same TTS engine has had in different engine versions. The
+ * macOS engine was "osx-speech" until the engine named it "osxspeech", the
+ * name its properties use.
+ */
+const ENGINE_ID_ALIASES: Array<string[]> = [['osx-speech', 'osxspeech']]
+
+/**
+ * The id the engine now reports for a saved voice's engine, when the saved
+ * id is an older (or newer) name of it. Undefined when the saved id is still
+ * in use, or no voice uses one of its other names.
+ */
+export function findRenamedEngine(
+    savedEngine: string,
+    voices: TtsVoice[]
+): string | undefined {
+    const reported = new Set(voices.map((v) => v.engine))
+    if (reported.has(savedEngine)) return undefined
+    const aliases = ENGINE_ID_ALIASES.find((ids) => ids.includes(savedEngine))
+    return aliases?.find((id) => id !== savedEngine && reported.has(id))
+}
+
+/**
  * Find the current voice for a saved voice whose name has changed since it
  * was saved. macOS, for example, renamed "Samantha" to
  * "Samantha (English (US))", which left saved voices unavailable.
@@ -30,8 +52,8 @@ export function findRenamedVoice(
 }
 
 /**
- * Update the names of saved voices that the engine now reports under a new
- * name. Returns null when nothing changed.
+ * Update saved voices that the engine now reports under a new name, or
+ * under a new id for their TTS engine. Returns null when nothing changed.
  */
 export function updateRenamedVoices(
     ttsConfig: TtsConfig,
@@ -41,7 +63,11 @@ export function updateRenamedVoices(
     const renames: Array<[string, string]> = []
     const update = (list: TtsVoice[]) => {
         const result: TtsVoice[] = []
-        for (const saved of list ?? []) {
+        for (const original of list ?? []) {
+            const engine = findRenamedEngine(original.engine, voices)
+            if (engine && !renames.some(([from]) => from === original.engine))
+                renames.push([original.engine, engine])
+            const saved = engine ? { ...original, engine } : original
             const current = findRenamedVoice(saved, voices)
             const voice = current ? { ...saved, name: current.name } : saved
             if (current && !renames.some(([from]) => from === saved.name))

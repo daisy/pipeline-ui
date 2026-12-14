@@ -9,6 +9,7 @@ import {
     fetchVoicePreviewObjectUrl,
     logVoicePreviewAudioInfo,
 } from '../voicePreview'
+import { languageName } from '../preferredVoiceUtils'
 import { info } from 'electron-log'
 
 export function BrowseVoices({
@@ -88,8 +89,6 @@ export function BrowseVoices({
     useEffect(() => {
         setVoiceTableThresholdInput(String(normalizedVoiceTableThreshold))
     }, [normalizedVoiceTableThreshold])
-
-    let languageNames = new Intl.DisplayNames(['en'], { type: 'language' })
 
     let addToPreferredVoices = (voice: TtsVoice) => {
         let tmpVoices = [...preferredVoices, voice]
@@ -477,13 +476,11 @@ export function BrowseVoices({
                             new Set(availableVoices.map((v) => getLang(v.lang)))
                         )
                             .sort((a: string, b: string) =>
-                                languageNames.of(a) < languageNames.of(b)
-                                    ? -1
-                                    : 1
+                                languageName(a) < languageName(b) ? -1 : 1
                             )
                             .map((lang: string, idx: number) => (
                                 <option value={lang} key={lang}>
-                                    {languageNames.of(lang)}
+                                    {languageName(lang)}
                                 </option>
                             ))}
                     </select>
@@ -528,13 +525,11 @@ export function BrowseVoices({
                             )
                         )
                             .sort((a: string, b: string) =>
-                                languageNames.of(a) < languageNames.of(b)
-                                    ? -1
-                                    : 1
+                                languageName(a) < languageName(b) ? -1 : 1
                             )
                             .map((lang: string, idx: number) => (
                                 <option value={lang} key={lang}>
-                                    {languageNames.of(lang)}
+                                    {languageName(lang)}
                                 </option>
                             ))}
                     </select>
@@ -744,7 +739,7 @@ export function BrowseVoices({
                                         {ttsEnginesStates[voice.engine]?.name ??
                                             voice.engine}
                                     </td>
-                                    <td>{languageNames.of(voice.lang)}</td>
+                                    <td>{languageName(voice.lang)}</td>
                                     <td>
                                         {formatGenderAgePart(parsed.gender)}
                                     </td>

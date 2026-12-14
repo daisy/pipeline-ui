@@ -25,8 +25,8 @@ const knownOptions: {
     }
 } = {
     priority: { label: 'Priority', type: 'number', min: 0 },
-    threads: { label: 'Reserved threads', type: 'number', min: 1 },
-    'threads.reserved': { label: 'Reserved threads', type: 'number', min: 1 },
+    threads: { label: 'Reserved threads', type: 'number', min: 0 },
+    'threads.reserved': { label: 'Reserved threads', type: 'number', min: 0 },
     samplerate: {
         label: 'Sample rate',
         choices: ['8000', '11025', '16000', '22050', '44100', '48000'].map(

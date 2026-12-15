@@ -19,7 +19,6 @@ export const IPC = {
         PROPS: 'pipeline: props-get',
         TEST_CONNECTION: 'pipeline: test-connection',
         VOICE_PREVIEW: 'pipeline: voice-preview',
-        SELECTED_VOICE: 'pipeline: selected-voice',
         MESSAGES: {
             SEND: 'pipeline: messages-send',
             UPDATE: 'pipeline: messages-update',

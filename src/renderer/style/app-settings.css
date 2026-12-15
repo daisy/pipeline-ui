@@ -559,42 +559,6 @@
             flex-direction: column;
             gap: 0.75rem;
         }
-        table.default-voices {
-            border: none;
-            border-collapse: collapse;
-            /* fit the dialog: the selects shrink instead of scrolling */
-            width: 100%;
-            table-layout: fixed;
-
-            select {
-                width: 100%;
-                min-width: 0;
-                text-overflow: ellipsis;
-            }
-
-            th, td {
-                text-align: start;
-                padding: 0.35rem 0.5rem;
-                border-bottom: var(--bw) solid var(--bg-off);
-                font-weight: normal;
-            }
-            thead th, tbody th {
-                font-weight: bold;
-            }
-            th, td {
-                vertical-align: top;
-            }
-            /* the voice the engine would use, under each choice */
-            .voice-used {
-                display: block;
-                margin-top: 0.25rem;
-                font-size: 0.85em;
-                /* the row's color, so it contrasts on hover and in dark
-                   mode (--fg-off is too light for text this small) */
-                color: inherit;
-                overflow-wrap: anywhere;
-            }
-        }
     }
     .tts-engine-settings {
         display: flex;

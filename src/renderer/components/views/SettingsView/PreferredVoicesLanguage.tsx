@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { TtsVoice } from 'shared/types/ttsConfig'
 import { PauseIcon, PlayIcon, X } from 'renderer/components/Widgets/SvgIcons'
 import { formatGenderAgePart, parseGenderAge } from 'shared/utils'
@@ -6,24 +6,20 @@ import { fetchVoicePreviewObjectUrl } from './voicePreview'
 import { SettingsMenuItem } from './types'
 import {
     defaultVoiceFor,
-    dialectDefaultFor,
-    genderLabel,
-    genderOf,
+    parseVoiceFamily,
+    voiceForText,
+} from 'shared/ttsVoiceSelection'
+import {
     getLang,
     languageName,
     sameVoice,
-    sortGenders,
-    UNKNOWN_GENDER,
     voiceDisplayName,
     withDefault,
-    withDialectDefault,
-    withoutDefault,
-    withoutDialectDefault,
 } from './preferredVoiceUtils'
 
 /**
  * The preferred voices of one language family (e.g. all English dialects),
- * with one default voice per gender (#236).
+ * with one default voice for the language (#236).
  */
 export function PreferredVoicesLanguage({
     lang,
@@ -53,97 +49,61 @@ export function PreferredVoicesLanguage({
     const voices = userPreferredVoices
         .filter((v) => getLang(v.lang) == lang)
         .sort((a, b) => voiceDisplayName(a).localeCompare(voiceDisplayName(b)))
-    // a column for female, male and any other known gender of the preferred
-    // voices
-    const genders = sortGenders(
-        Array.from(new Set(['female', 'male', ...voices.map(genderOf)]))
-    ).filter((g) => g !== UNKNOWN_GENDER)
-    // Any voice can be the default for any gender (e.g. a woman's voice for
-    // a boy): the default is saved with the gender it was chosen for.
-    const asDefaultFor = (v: TtsVoice, gender: string): TtsVoice => {
-        const { age } = parseGenderAge(v.gender)
-        return {
-            ...v,
-            gender: age && age !== 'unknown' ? `${gender}-${age}` : gender,
-        }
-    }
-    // Voice names without the language some engines add, e.g. "Samantha"
-    // for "Samantha (English (US))", unless two voices would look the same
-    const shortName = (v: TtsVoice) =>
-        voiceDisplayName(v).replace(/\s*\((?:[^()]|\([^()]*\))*\)\s*$/, '')
-    const optionLabel = (v: TtsVoice) => {
-        const short = shortName(v)
-        const name = voices.some(
-            (o) => !sameVoice(o, v) && shortName(o) === short
-        )
-            ? voiceDisplayName(v)
-            : short
-        return `${name} (${formatGenderAgePart(genderOf(v)).toLowerCase()})`
-    }
-    // dialects (e.g. en-GB) that have preferred voices
-    const dialects = Array.from(new Set(voices.map((v) => v.lang)))
-        .filter((d) => d !== lang)
-        .sort((a, b) => languageName(a).localeCompare(languageName(b)))
-    // The voice the engine would use for each row (language or dialect) and
-    // gender, with the current settings. Undefined while it's being asked.
-    const usedKey = (rowLang: string, gender: string) => `${rowLang}|${gender}`
-    const [usedVoices, setUsedVoices] = useState<{
-        [key: string]: TtsVoice | null
-    }>({})
-    const usedQueries = [lang, ...dialects].flatMap((rowLang) =>
-        genders.map((gender) => ({ lang: rowLang, gender }))
-    )
-    const usedQueriesKey = usedQueries
-        .map((q) => usedKey(q.lang, q.gender))
-        .join(',')
-    useEffect(() => {
-        let cancelled = false
-        setUsedVoices({})
-        const config = {
-            preferredVoices: userPreferredVoices,
-            defaultVoices: userDefaultVoices,
-        }
-        // one at a time: the first call can take a while in the engine
-        ;(async () => {
-            for (const query of usedQueries) {
-                let voice: TtsVoice | null = null
-                try {
-                    voice = await window.App.fetchSelectedVoice(query, config)
-                } catch {
-                    // shown as "No voice found"
-                }
-                if (cancelled) return
-                setUsedVoices((prev) => ({
-                    ...prev,
-                    [usedKey(query.lang, query.gender)]: voice,
-                }))
-            }
-        })()
-        return () => {
-            cancelled = true
-        }
-    }, [usedQueriesKey, userPreferredVoices, userDefaultVoices])
-    const usedId = (rowLang: string, gender: string) =>
-        `voice-used-${rowLang}-${gender}`
-    const usedVoiceText = (rowLang: string, gender: string) => {
-        const key = usedKey(rowLang, gender)
-        if (!(key in usedVoices)) return 'Checking which voice is used…'
-        const v = usedVoices[key]
-        if (!v) return 'No voice found'
-        const engine = ttsEnginesStates?.[v.engine]?.name ?? v.engine
-        return `Uses ${voiceDisplayName(v)} (${engine})`
-    }
-    const usedVoice = (rowLang: string, gender: string) => (
-        <span
-            className="voice-used"
-            id={usedId(rowLang, gender)}
-            aria-live="polite"
-        >
-            {usedVoiceText(rowLang, gender)}
-        </span>
-    )
     const liveVoice = (v: TtsVoice) => ttsVoices?.find((lv) => sameVoice(lv, v))
     const isAvailable = (v: TtsVoice) => !ttsVoices || !!liveVoice(v)
+
+    const ttsConfigVoices = {
+        preferredVoices: userPreferredVoices,
+        defaultVoices: userDefaultVoices,
+    }
+    const defaultVoice = defaultVoiceFor(ttsConfigVoices, lang)
+    // Try out: which voice reads text in a dialect, with a CSS voice-family
+    const [textLang, setTextLang] = useState(lang)
+    const [voiceFamily, setVoiceFamily] = useState('')
+    const dialects = Array.from(
+        new Set(
+            [...(ttsVoices ?? []), ...voices]
+                .map((v) => v.lang)
+                .filter((l) => getLang(l) === lang && l !== lang)
+        )
+    ).sort((a, b) => languageName(a).localeCompare(languageName(b)))
+    const readBy = useMemo(() => {
+        if (!ttsVoices) return 'Voices are still loading.'
+        // also accept a pasted declaration, e.g. "voice-family: female;"
+        const value = voiceFamily
+            .trim()
+            .replace(/^voice-family\s*:/i, '')
+            .replace(/;$/, '')
+            .trim()
+        const families = value ? parseVoiceFamily(value) : []
+        if (!families) return 'This is not a valid voice-family value.'
+        const engineNames = Object.fromEntries(
+            Object.entries(ttsEnginesStates ?? {}).map(([id, engine]) => [
+                id,
+                engine?.name,
+            ])
+        )
+        return (
+            voiceForText(
+                {
+                    preferredVoices: userPreferredVoices,
+                    defaultVoices: userDefaultVoices,
+                },
+                ttsVoices,
+                textLang,
+                families,
+                engineNames
+            ) ?? 'a voice chosen by Pipeline (your settings don’t decide it)'
+        )
+    }, [
+        ttsVoices,
+        ttsEnginesStates,
+        userPreferredVoices,
+        userDefaultVoices,
+        textLang,
+        voiceFamily,
+    ])
+    const isPreferred = (v: TtsVoice) => voices.some((p) => sameVoice(p, v))
 
     const remove = (voice: TtsVoice) => {
         const preferred = userPreferredVoices.filter(
@@ -309,160 +269,98 @@ export function PreferredVoicesLanguage({
                 </tbody>
             </table>
 
-            <section aria-labelledby="default-voices-heading">
-                <h3 id="default-voices-heading">Default voices</h3>
-                <p className="info">
-                    Choose a voice for each gender, for all {langName} or for
-                    one dialect. Under each choice is the voice that will read
-                    text of that dialect and gender.
+            <section aria-labelledby="default-voice-heading">
+                <h3 id="default-voice-heading">Default voice</h3>
+                <p className="info" id="default-voice-info">
+                    The default voice reads all {langName} text. Without a
+                    default, each preferred voice only reads text in its own
+                    dialect. A document's CSS can ask for a different voice.
                 </p>
-                <table className="default-voices">
-                    <thead>
-                        <tr>
-                            <td />
-                            {genders.map((gender) => (
-                                <th scope="col" key={gender}>
-                                    {genderLabel(gender)}
-                                </th>
-                            ))}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <th scope="row">All {langName}</th>
-                            {genders.map((gender) => {
-                                const current = defaultVoiceFor(
+                <p>
+                    <label htmlFor="default-voice">
+                        Default voice for {langName}:
+                    </label>
+                    <select
+                        id="default-voice"
+                        aria-describedby="default-voice-info"
+                        value={defaultVoice ? keyOf(defaultVoice) : ''}
+                        onChange={(e) =>
+                            onChangeDefaultVoices(
+                                withDefault(
                                     userDefaultVoices,
                                     lang,
-                                    gender
+                                    voices.find(
+                                        (v) => keyOf(v) === e.target.value
+                                    )
                                 )
-                                const options = voices
-                                return (
-                                    <td key={gender}>
-                                        <select
-                                            aria-label={`Default ${genderLabel(
-                                                gender
-                                            ).toLowerCase()} voice for all ${langName}`}
-                                            aria-describedby={usedId(
-                                                lang,
-                                                gender
-                                            )}
-                                            value={
-                                                current ? keyOf(current) : ''
-                                            }
-                                            onChange={(e) => {
-                                                const v = options.find(
-                                                    (o) =>
-                                                        keyOf(o) ===
-                                                        e.target.value
-                                                )
-                                                onChangeDefaultVoices(
-                                                    v
-                                                        ? withDefault(
-                                                              userDefaultVoices,
-                                                              asDefaultFor(
-                                                                  v,
-                                                                  gender
-                                                              )
-                                                          )
-                                                        : withoutDefault(
-                                                              userDefaultVoices,
-                                                              lang,
-                                                              gender
-                                                          )
-                                                )
-                                            }}
-                                        >
-                                            <option value="">No default</option>
-                                            {options.map((v) => (
-                                                <option
-                                                    key={keyOf(v)}
-                                                    value={keyOf(v)}
-                                                >
-                                                    {optionLabel(v)}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        {usedVoice(lang, gender)}
-                                    </td>
-                                )
-                            })}
-                        </tr>
-                        {dialects.map((dialect) => {
-                            const dialectName = languageName(dialect)
-                            return (
-                                <tr key={dialect}>
-                                    <th scope="row">{dialectName}</th>
-                                    {genders.map((gender) => {
-                                        // any voice of the language, e.g. a
-                                        // British voice for American English
-                                        const options = voices
-                                        const fallback = `Same as all ${langName}`
-                                        const current = dialectDefaultFor(
-                                            userDefaultVoices,
-                                            dialect,
-                                            gender
-                                        )
-                                        return (
-                                            <td key={gender}>
-                                                <select
-                                                    aria-label={`Default ${genderLabel(
-                                                        gender
-                                                    ).toLowerCase()} voice for ${dialectName}`}
-                                                    aria-describedby={usedId(
-                                                        dialect,
-                                                        gender
-                                                    )}
-                                                    value={
-                                                        current
-                                                            ? keyOf(current)
-                                                            : ''
-                                                    }
-                                                    onChange={(e) => {
-                                                        const v = options.find(
-                                                            (o) =>
-                                                                keyOf(o) ===
-                                                                e.target.value
-                                                        )
-                                                        onChangeDefaultVoices(
-                                                            v
-                                                                ? withDialectDefault(
-                                                                      userDefaultVoices,
-                                                                      dialect,
-                                                                      asDefaultFor(
-                                                                          v,
-                                                                          gender
-                                                                      )
-                                                                  )
-                                                                : withoutDialectDefault(
-                                                                      userDefaultVoices,
-                                                                      dialect,
-                                                                      gender
-                                                                  )
-                                                        )
-                                                    }}
-                                                >
-                                                    <option value="">
-                                                        {fallback}
-                                                    </option>
-                                                    {options.map((v) => (
-                                                        <option
-                                                            key={keyOf(v)}
-                                                            value={keyOf(v)}
-                                                        >
-                                                            {optionLabel(v)}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                                {usedVoice(dialect, gender)}
-                                            </td>
-                                        )
-                                    })}
-                                </tr>
                             )
-                        })}
-                    </tbody>
-                </table>
+                        }
+                    >
+                        <option value="">No default</option>
+                        {voices.map((v) => (
+                            <option key={keyOf(v)} value={keyOf(v)}>
+                                {voiceDisplayName(v)}
+                            </option>
+                        ))}
+                    </select>
+                </p>
+            </section>
+
+            <section aria-labelledby="try-voice-heading">
+                <h3 id="try-voice-heading">Which voice will be used?</h3>
+                <p>
+                    <label htmlFor="text-dialect">Text in</label>
+                    <select
+                        id="text-dialect"
+                        value={textLang}
+                        onChange={(e) => setTextLang(e.target.value)}
+                    >
+                        <option value={lang}>{langName} (no dialect)</option>
+                        {dialects.map((d) => (
+                            <option key={d} value={d}>
+                                {languageName(d)}
+                            </option>
+                        ))}
+                    </select>
+                </p>
+                <p>
+                    <label htmlFor="text-voice-family">
+                        with CSS voice-family (optional)
+                    </label>{' '}
+                    <input
+                        id="text-voice-family"
+                        type="text"
+                        list="voice-family-examples"
+                        spellCheck={false}
+                        value={voiceFamily}
+                        onChange={(e) => setVoiceFamily(e.target.value)}
+                    />
+                    <datalist id="voice-family-examples">
+                        {[
+                            'female',
+                            'male',
+                            'child female',
+                            'child male',
+                            ...voices.map((v) => `"${v.name}"`),
+                        ].map((example) => (
+                            <option key={example} value={example} />
+                        ))}
+                    </datalist>
+                </p>
+                <p>
+                    is read by:{' '}
+                    <output htmlFor="default-voice text-dialect text-voice-family">
+                        {typeof readBy === 'string' ? (
+                            readBy
+                        ) : (
+                            <>
+                                <b>{voiceDisplayName(readBy)}</b>
+                                {!isPreferred(readBy) &&
+                                    ' (not one of your preferred voices)'}
+                            </>
+                        )}
+                    </output>
+                </p>
             </section>
         </div>
     )

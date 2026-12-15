@@ -1,13 +1,9 @@
 import { TtsVoice } from 'shared/types/ttsConfig'
-import { formatGenderAgePart, parseGenderAge } from 'shared/utils'
+import { primaryLang } from 'shared/ttsVoiceSelection'
 import { voicesTransliterations } from './BrowseVoices/voiceTransliterations'
 
 // the language family of a language code (e.g. 'en' for 'en-US')
-export function getLang(code: string) {
-    const trimmed = (code ?? '').trim()
-    const idxOfDash = trimmed.indexOf('-')
-    return trimmed.slice(0, idxOfDash == -1 ? undefined : idxOfDash)
-}
+export const getLang = primaryLang
 
 export const sameVoice = (a: TtsVoice, b: TtsVoice) =>
     a.engine === b.engine && a.name === b.name
@@ -24,94 +20,15 @@ export const languageName = (code: string) => {
     }
 }
 
-// Default voices are chosen per language family and gender (#236): a
-// language can have e.g. one default female and one default male voice.
-export const genderOf = (v: TtsVoice) => parseGenderAge(v.gender).gender
-
-// Display order of genders; any other gender comes after these
-const genderOrder = ['female', 'male', 'neutral', 'unknown']
-
-const genderRank = (gender: string) => {
-    const index = genderOrder.indexOf(gender)
-    return index === -1 ? genderOrder.length : index
-}
-
-/** Sort genders in display order, then other genders alphabetically */
-export const sortGenders = (genders: string[]) =>
-    [...genders].sort((a, b) => {
-        const byRank = genderRank(a) - genderRank(b)
-        return byRank !== 0 ? byRank : a.localeCompare(b)
-    })
-
-// genderOf() of a voice of unknown gender (gender "*"). Defaults are chosen
-// per known gender, so there's no column for it.
-export const UNKNOWN_GENDER = 'unknown'
-
-export const genderLabel = (gender: string) => formatGenderAgePart(gender)
-
-export const defaultVoiceFor = (
+/** Make `voice` the only default for a language, or none if undefined */
+export const withDefault = (
     defaultVoices: TtsVoice[],
     lang: string,
-    gender: string
-) =>
-    defaultVoices.find(
-        (v) => !v.dialect && getLang(v.lang) === lang && genderOf(v) === gender
-    )
-
-/** Make `voice` the default for its language and gender */
-export const withDefault = (defaultVoices: TtsVoice[], voice: TtsVoice) => [
-    ...defaultVoices.filter(
-        (v) =>
-            !(
-                !v.dialect &&
-                getLang(v.lang) === getLang(voice.lang) &&
-                genderOf(v) === genderOf(voice)
-            )
-    ),
-    { ...voice, dialect: undefined },
-]
-
-/** Remove the default for a language and gender */
-export const withoutDefault = (
-    defaultVoices: TtsVoice[],
-    lang: string,
-    gender: string
-) =>
-    defaultVoices.filter(
-        (v) => !(!v.dialect && getLang(v.lang) === lang && genderOf(v) === gender)
-    )
-
-// Dialect defaults: any voice of the language (e.g. a British voice for
-// en-US) can be the default for a dialect and gender, overriding the
-// language default there.
-export const dialectDefaultFor = (
-    defaultVoices: TtsVoice[],
-    dialect: string,
-    gender: string
-) =>
-    defaultVoices.find((v) => v.dialect === dialect && genderOf(v) === gender)
-
-/** Make `voice` the default for `dialect` and the voice's gender */
-export const withDialectDefault = (
-    defaultVoices: TtsVoice[],
-    dialect: string,
-    voice: TtsVoice
+    voice: TtsVoice | undefined
 ) => [
-    ...defaultVoices.filter(
-        (v) => !(v.dialect === dialect && genderOf(v) === genderOf(voice))
-    ),
-    { ...voice, dialect },
+    ...defaultVoices.filter((v) => getLang(v.lang) !== lang),
+    ...(voice ? [voice] : []),
 ]
-
-/** Remove the default for a dialect and gender */
-export const withoutDialectDefault = (
-    defaultVoices: TtsVoice[],
-    dialect: string,
-    gender: string
-) =>
-    defaultVoices.filter(
-        (v) => !(v.dialect === dialect && genderOf(v) === gender)
-    )
 
 /** Language families that have preferred voices, sorted by name */
 export const preferredLanguages = (preferredVoices: TtsVoice[]) =>

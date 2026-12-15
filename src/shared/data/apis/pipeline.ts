@@ -326,12 +326,9 @@ export class PipelineAPI {
             (text) => aliveXmlToJson(text)
         )
     }
-    // With a query (e.g. lang and gender), the engine sorts the voices so
-    // that the first one is the voice a job would use (#236)
-    fetchTtsVoices(ttsConfig: TtsConfig, query?: Record<string, string>) {
-        const search = query ? `?${new URLSearchParams(query)}` : ''
+    fetchTtsVoices(ttsConfig: TtsConfig) {
         return this.createPipelineFetchFunction(
-            (ws) => `${baseurl(ws)}/voices${search}`,
+            (ws) => `${baseurl(ws)}/voices`,
             (text) => voicesToJson(text),
             {
                 method: 'POST',

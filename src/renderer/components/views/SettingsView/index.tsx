@@ -138,10 +138,12 @@ export function SettingsView(
 
     const [voiceFilters, setVoiceFilters] = useState([])
 
-    const savedVoice = ({ engine, name, lang, gender, dialect = undefined }) =>
-        dialect
-            ? { engine, name, lang, gender, dialect }
-            : { engine, name, lang, gender }
+    const savedVoice = ({ engine, name, lang, gender }) => ({
+        engine,
+        name,
+        lang,
+        gender,
+    })
 
     const onTtsVoicesPreferenceChange = (voices) => {
         const newConfig = {

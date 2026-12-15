@@ -1,14 +1,10 @@
 import { TtsVoice } from 'shared/types/ttsConfig'
 import { SettingsMenuItem, preferredVoicesSection } from './types'
+import { defaultVoiceFor } from 'shared/ttsVoiceSelection'
 import {
-    defaultVoiceFor,
-    genderLabel,
-    UNKNOWN_GENDER,
-    genderOf,
     getLang,
     languageName,
     preferredLanguages,
-    sortGenders,
     voiceDisplayName,
 } from './preferredVoiceUtils'
 
@@ -41,7 +37,7 @@ export function PreferredVoices({
             <p>
                 Preferred voices are used before other voices when text is read
                 aloud. Add voices from the {browseLink} page, then select a
-                language to choose its default voices.
+                language to choose its default voice.
             </p>
             {languages.length == 0 ? (
                 <p className="info">There are no preferred voices yet.</p>
@@ -51,7 +47,7 @@ export function PreferredVoices({
                         <tr>
                             <th scope="col">Language</th>
                             <th scope="col">Voices</th>
-                            <th scope="col">Default voices</th>
+                            <th scope="col">Default voice</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -59,25 +55,13 @@ export function PreferredVoices({
                             const voices = userPreferredVoices.filter(
                                 (v) => getLang(v.lang) == lang
                             )
-                            const defaults = sortGenders(
-                                Array.from(
-                                    new Set([
-                                        'female',
-                                        'male',
-                                        ...voices.map(genderOf),
-                                    ])
-                                )
+                            const defaultVoice = defaultVoiceFor(
+                                {
+                                    preferredVoices: userPreferredVoices,
+                                    defaultVoices: userDefaultVoices,
+                                },
+                                lang
                             )
-                                .filter((gender) => gender !== UNKNOWN_GENDER)
-                                .map((gender) => ({
-                                    gender,
-                                    voice: defaultVoiceFor(
-                                        userDefaultVoices,
-                                        lang,
-                                        gender
-                                    ),
-                                }))
-                                .filter((d) => d.voice)
                             return (
                                 <tr key={lang}>
                                     <th scope="row">
@@ -95,18 +79,9 @@ export function PreferredVoices({
                                     </th>
                                     <td>{voices.length}</td>
                                     <td>
-                                        {defaults.length == 0
-                                            ? 'None'
-                                            : defaults
-                                                  .map(
-                                                      (d) =>
-                                                          `${genderLabel(
-                                                              d.gender
-                                                          )}: ${voiceDisplayName(
-                                                              d.voice
-                                                          )}`
-                                                  )
-                                                  .join(', ')}
+                                        {defaultVoice
+                                            ? voiceDisplayName(defaultVoice)
+                                            : 'None'}
                                     </td>
                                 </tr>
                             )

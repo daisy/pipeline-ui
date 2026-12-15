@@ -46,6 +46,7 @@ const API = {
     copyToClipboard: ipcs.copyToClipboard,
     oneTimeFetch: ipcs.oneTimeFetch,
     fetchVoicePreview: ipcs.fetchVoicePreview,
+    fetchSelectedVoice: ipcs.fetchSelectedVoice,
     onExternalFileOpen: ipcs.onExternalFileOpen,
     onScriptFormSubmit: (channel, listener) =>
         ipcRenderer.on(channel, listener),

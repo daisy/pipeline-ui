@@ -5,7 +5,6 @@ import { formatGenderAgePart, parseGenderAge } from 'shared/utils'
 import { fetchVoicePreviewObjectUrl } from './voicePreview'
 import { SettingsMenuItem } from './types'
 import {
-    asUnspecified,
     defaultVoiceFor,
     dialectDefaultFor,
     genderLabel,
@@ -14,7 +13,7 @@ import {
     languageName,
     sameVoice,
     sortGenders,
-    UNSPECIFIED,
+    UNKNOWN_GENDER,
     voiceDisplayName,
     withDefault,
     withDialectDefault,
@@ -54,17 +53,14 @@ export function PreferredVoicesLanguage({
     const voices = userPreferredVoices
         .filter((v) => getLang(v.lang) == lang)
         .sort((a, b) => voiceDisplayName(a).localeCompare(voiceDisplayName(b)))
-    // a column for female, male, any other gender of the preferred voices,
-    // and unspecified gender
+    // a column for female, male and any other known gender of the preferred
+    // voices
     const genders = sortGenders(
-        Array.from(
-            new Set(['female', 'male', ...voices.map(genderOf), UNSPECIFIED])
-        )
-    )
+        Array.from(new Set(['female', 'male', ...voices.map(genderOf)]))
+    ).filter((g) => g !== UNKNOWN_GENDER)
     // Any voice can be the default for any gender (e.g. a woman's voice for
     // a boy): the default is saved with the gender it was chosen for.
     const asDefaultFor = (v: TtsVoice, gender: string): TtsVoice => {
-        if (gender === UNSPECIFIED) return asUnspecified(v)
         const { age } = parseGenderAge(v.gender)
         return {
             ...v,
@@ -88,6 +84,64 @@ export function PreferredVoicesLanguage({
     const dialects = Array.from(new Set(voices.map((v) => v.lang)))
         .filter((d) => d !== lang)
         .sort((a, b) => languageName(a).localeCompare(languageName(b)))
+    // The voice the engine would use for each row (language or dialect) and
+    // gender, with the current settings. Undefined while it's being asked.
+    const usedKey = (rowLang: string, gender: string) => `${rowLang}|${gender}`
+    const [usedVoices, setUsedVoices] = useState<{
+        [key: string]: TtsVoice | null
+    }>({})
+    const usedQueries = [lang, ...dialects].flatMap((rowLang) =>
+        genders.map((gender) => ({ lang: rowLang, gender }))
+    )
+    const usedQueriesKey = usedQueries
+        .map((q) => usedKey(q.lang, q.gender))
+        .join(',')
+    useEffect(() => {
+        let cancelled = false
+        setUsedVoices({})
+        const config = {
+            preferredVoices: userPreferredVoices,
+            defaultVoices: userDefaultVoices,
+        }
+        // one at a time: the first call can take a while in the engine
+        ;(async () => {
+            for (const query of usedQueries) {
+                let voice: TtsVoice | null = null
+                try {
+                    voice = await window.App.fetchSelectedVoice(query, config)
+                } catch {
+                    // shown as "No voice found"
+                }
+                if (cancelled) return
+                setUsedVoices((prev) => ({
+                    ...prev,
+                    [usedKey(query.lang, query.gender)]: voice,
+                }))
+            }
+        })()
+        return () => {
+            cancelled = true
+        }
+    }, [usedQueriesKey, userPreferredVoices, userDefaultVoices])
+    const usedId = (rowLang: string, gender: string) =>
+        `voice-used-${rowLang}-${gender}`
+    const usedVoiceText = (rowLang: string, gender: string) => {
+        const key = usedKey(rowLang, gender)
+        if (!(key in usedVoices)) return 'Checking which voice is used…'
+        const v = usedVoices[key]
+        if (!v) return 'No voice found'
+        const engine = ttsEnginesStates?.[v.engine]?.name ?? v.engine
+        return `Uses ${voiceDisplayName(v)} (${engine})`
+    }
+    const usedVoice = (rowLang: string, gender: string) => (
+        <span
+            className="voice-used"
+            id={usedId(rowLang, gender)}
+            aria-live="polite"
+        >
+            {usedVoiceText(rowLang, gender)}
+        </span>
+    )
     const liveVoice = (v: TtsVoice) => ttsVoices?.find((lv) => sameVoice(lv, v))
     const isAvailable = (v: TtsVoice) => !ttsVoices || !!liveVoice(v)
 
@@ -259,8 +313,8 @@ export function PreferredVoicesLanguage({
                 <h3 id="default-voices-heading">Default voices</h3>
                 <p className="info">
                     Choose a voice for each gender, for all {langName} or for
-                    one dialect. Unspecified is used when there's no default
-                    for the gender the text asks for.
+                    one dialect. Under each choice is the voice that will read
+                    text of that dialect and gender.
                 </p>
                 <table className="default-voices">
                     <thead>
@@ -289,7 +343,13 @@ export function PreferredVoicesLanguage({
                                             aria-label={`Default ${genderLabel(
                                                 gender
                                             ).toLowerCase()} voice for all ${langName}`}
-                                            value={current ? keyOf(current) : ''}
+                                            aria-describedby={usedId(
+                                                lang,
+                                                gender
+                                            )}
+                                            value={
+                                                current ? keyOf(current) : ''
+                                            }
                                             onChange={(e) => {
                                                 const v = options.find(
                                                     (o) =>
@@ -323,6 +383,7 @@ export function PreferredVoicesLanguage({
                                                 </option>
                                             ))}
                                         </select>
+                                        {usedVoice(lang, gender)}
                                     </td>
                                 )
                             })}
@@ -333,20 +394,10 @@ export function PreferredVoicesLanguage({
                                 <tr key={dialect}>
                                     <th scope="row">{dialectName}</th>
                                     {genders.map((gender) => {
-                                        const options = voices.filter(
-                                            (v) => v.lang === dialect
-                                        )
+                                        // any voice of the language, e.g. a
+                                        // British voice for American English
+                                        const options = voices
                                         const fallback = `Same as all ${langName}`
-                                        if (options.length == 0) {
-                                            return (
-                                                <td
-                                                    key={gender}
-                                                    className="no-dialect-voices"
-                                                >
-                                                    {fallback}
-                                                </td>
-                                            )
-                                        }
                                         const current = dialectDefaultFor(
                                             userDefaultVoices,
                                             dialect,
@@ -358,6 +409,10 @@ export function PreferredVoicesLanguage({
                                                     aria-label={`Default ${genderLabel(
                                                         gender
                                                     ).toLowerCase()} voice for ${dialectName}`}
+                                                    aria-describedby={usedId(
+                                                        dialect,
+                                                        gender
+                                                    )}
                                                     value={
                                                         current
                                                             ? keyOf(current)
@@ -373,6 +428,7 @@ export function PreferredVoicesLanguage({
                                                             v
                                                                 ? withDialectDefault(
                                                                       userDefaultVoices,
+                                                                      dialect,
                                                                       asDefaultFor(
                                                                           v,
                                                                           gender
@@ -398,6 +454,7 @@ export function PreferredVoicesLanguage({
                                                         </option>
                                                     ))}
                                                 </select>
+                                                {usedVoice(dialect, gender)}
                                             </td>
                                         )
                                     })}

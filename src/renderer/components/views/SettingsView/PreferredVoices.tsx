@@ -3,7 +3,7 @@ import { SettingsMenuItem, preferredVoicesSection } from './types'
 import {
     defaultVoiceFor,
     genderLabel,
-    UNSPECIFIED,
+    UNKNOWN_GENDER,
     genderOf,
     getLang,
     languageName,
@@ -60,8 +60,15 @@ export function PreferredVoices({
                                 (v) => getLang(v.lang) == lang
                             )
                             const defaults = sortGenders(
-                                Array.from(new Set([...voices.map(genderOf), UNSPECIFIED]))
+                                Array.from(
+                                    new Set([
+                                        'female',
+                                        'male',
+                                        ...voices.map(genderOf),
+                                    ])
+                                )
                             )
+                                .filter((gender) => gender !== UNKNOWN_GENDER)
                                 .map((gender) => ({
                                     gender,
                                     voice: defaultVoiceFor(

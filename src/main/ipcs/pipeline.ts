@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { info, error } from 'electron-log'
 import { IPC } from 'shared/constants'
 import { Alive, Webservice } from 'shared/types'
+import { TtsVoice } from 'shared/types/ttsConfig'
 import { pipelineAPI } from 'main/data/apis/pipeline'
 import { store } from 'main/data/store'
 import { selectTtsConfig } from 'shared/data/slices/settings'
@@ -110,6 +111,29 @@ export function setupPipelineConnectionEvents() {
                     ok: false,
                     error: message,
                 }
+            }
+        }
+    )
+
+    // The voice the engine would use for text of a language and gender,
+    // with the given preferred and default voices (#236)
+    ipcMain.handle(
+        IPC.PIPELINE.SELECTED_VOICE,
+        async (
+            event,
+            query: { lang: string; gender: string },
+            voices: { preferredVoices: TtsVoice[]; defaultVoices: TtsVoice[] }
+        ): Promise<TtsVoice | null> => {
+            const state = store.getState()
+            try {
+                const result = await pipelineAPI.fetchTtsVoices(
+                    { ...selectTtsConfig(state), ...voices },
+                    query
+                )(selectWebservice(state))
+                return result?.[0] ?? null
+            } catch (err) {
+                error('SELECTED_VOICE: failed', query, String(err))
+                return null
             }
         }
     )

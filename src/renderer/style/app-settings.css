@@ -577,8 +577,18 @@
             thead th, tbody th {
                 font-weight: bold;
             }
-            td.no-dialect-voices {
-                color: var(--fg-off);
+            th, td {
+                vertical-align: top;
+            }
+            /* the voice the engine would use, under each choice */
+            .voice-used {
+                display: block;
+                margin-top: 0.25rem;
+                font-size: 0.85em;
+                /* the row's color, so it contrasts on hover and in dark
+                   mode (--fg-off is too light for text this small) */
+                color: inherit;
+                overflow-wrap: anywhere;
             }
         }
     }

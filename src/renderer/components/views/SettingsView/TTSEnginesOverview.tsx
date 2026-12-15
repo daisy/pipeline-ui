@@ -63,13 +63,15 @@ export function TTSEnginesOverview({
                                 <td
                                     className={`engine-status ${state?.status ?? ''}`}
                                 >
-                                    {TTSEngineStatusIcon(state?.status, {
-                                        width: 16,
-                                        height: 16,
-                                    })}
-                                    <span>
-                                        {statusLabel[state?.status] ??
-                                            'Unknown'}
+                                    <span className="status">
+                                        {TTSEngineStatusIcon(state?.status, {
+                                            width: 16,
+                                            height: 16,
+                                        })}
+                                        <span>
+                                            {statusLabel[state?.status] ??
+                                                'Unknown'}
+                                        </span>
                                     </span>
                                 </td>
                                 <td>{voices}</td>

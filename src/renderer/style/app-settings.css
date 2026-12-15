@@ -500,13 +500,17 @@
         }
         th, td {
             text-align: start;
+            vertical-align: middle;
             padding: 0.35rem 0.5rem;
             border-bottom: var(--bw) solid var(--bg-off);
         }
+        /* the cell stays a table cell, so its border lines up with the row */
         td.engine-status {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
+            .status {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.5rem;
+            }
 
             &.available svg {
                 fill: var(--ok);

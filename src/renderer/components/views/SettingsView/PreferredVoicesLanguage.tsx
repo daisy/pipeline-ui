@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ENVIRONMENT } from 'shared/constants'
 import { TtsVoice } from 'shared/types/ttsConfig'
 import { PauseIcon, PlayIcon, X } from 'renderer/components/Widgets/SvgIcons'
 import { formatGenderAgePart, parseGenderAge } from 'shared/utils'
@@ -57,8 +58,11 @@ export function PreferredVoicesLanguage({
         defaultVoices: userDefaultVoices,
     }
     const defaultVoice = defaultVoiceFor(ttsConfigVoices, lang)
-    // Try out: which voice reads text in a dialect, with a CSS voice-family
+    // Try out: which voice reads text in a dialect, with a CSS Speech voice-family
     const [textLang, setTextLang] = useState(lang)
+    // what's being typed, and the value in use since Enter or leaving the
+    // field, so that screen readers don't announce every keystroke
+    const [voiceFamilyDraft, setVoiceFamilyDraft] = useState('')
     const [voiceFamily, setVoiceFamily] = useState('')
     const dialects = Array.from(
         new Set(
@@ -67,33 +71,27 @@ export function PreferredVoicesLanguage({
                 .filter((l) => getLang(l) === lang && l !== lang)
         )
     ).sort((a, b) => languageName(a).localeCompare(languageName(b)))
+    const families = useMemo(
+        () => (voiceFamily ? parseVoiceFamily(voiceFamily) : []),
+        [voiceFamily]
+    )
     const readBy = useMemo(() => {
-        if (!ttsVoices) return 'Voices are still loading.'
-        // also accept a pasted declaration, e.g. "voice-family: female;"
-        const value = voiceFamily
-            .trim()
-            .replace(/^voice-family\s*:/i, '')
-            .replace(/;$/, '')
-            .trim()
-        const families = value ? parseVoiceFamily(value) : []
-        if (!families) return 'This is not a valid voice-family value.'
+        if (!ttsVoices || !families) return undefined
         const engineNames = Object.fromEntries(
             Object.entries(ttsEnginesStates ?? {}).map(([id, engine]) => [
                 id,
                 engine?.name,
             ])
         )
-        return (
-            voiceForText(
-                {
-                    preferredVoices: userPreferredVoices,
-                    defaultVoices: userDefaultVoices,
-                },
-                ttsVoices,
-                textLang,
-                families,
-                engineNames
-            ) ?? 'a voice chosen by Pipeline (your settings don’t decide it)'
+        return voiceForText(
+            {
+                preferredVoices: userPreferredVoices,
+                defaultVoices: userDefaultVoices,
+            },
+            ttsVoices,
+            textLang,
+            families,
+            engineNames
         )
     }, [
         ttsVoices,
@@ -101,8 +99,19 @@ export function PreferredVoicesLanguage({
         userPreferredVoices,
         userDefaultVoices,
         textLang,
-        voiceFamily,
+        families,
     ])
+    const commitVoiceFamily = () =>
+        setVoiceFamily(
+            voiceFamilyDraft
+                .trim()
+                // also accept a pasted declaration: "voice-family: female;"
+                .replace(/^voice-family\s*:/i, '')
+                .replace(/;$/, '')
+                .trim()
+        )
+    const textLangName =
+        textLang === lang ? `${langName} (no dialect)` : languageName(textLang)
     const isPreferred = (v: TtsVoice) => voices.some((p) => sameVoice(p, v))
 
     const remove = (voice: TtsVoice) => {
@@ -274,7 +283,8 @@ export function PreferredVoicesLanguage({
                 <p className="info" id="default-voice-info">
                     The default voice reads all {langName} text. Without a
                     default, each preferred voice only reads text in its own
-                    dialect. A document's CSS can ask for a different voice.
+                    dialect, and other text gets a voice chosen by Pipeline. A
+                    document's CSS can ask for a different voice.
                 </p>
                 <p>
                     <label htmlFor="default-voice">
@@ -306,62 +316,90 @@ export function PreferredVoicesLanguage({
                 </p>
             </section>
 
-            <section aria-labelledby="try-voice-heading">
-                <h3 id="try-voice-heading">Which voice will be used?</h3>
-                <p>
-                    <label htmlFor="text-dialect">Text in</label>
-                    <select
-                        id="text-dialect"
-                        value={textLang}
-                        onChange={(e) => setTextLang(e.target.value)}
-                    >
-                        <option value={lang}>{langName} (no dialect)</option>
-                        {dialects.map((d) => (
-                            <option key={d} value={d}>
-                                {languageName(d)}
+            {ENVIRONMENT.IS_DEV && (
+                <section aria-labelledby="try-voice-heading">
+                    <h3 id="try-voice-heading">
+                        Which voice will be used?{' '}
+                        <span className="dev-only-tag">Dev only</span>
+                    </h3>
+                    <p>
+                        <label htmlFor="text-dialect">
+                            Dialect of the text:
+                        </label>
+                        <select
+                            id="text-dialect"
+                            value={textLang}
+                            onChange={(e) => setTextLang(e.target.value)}
+                        >
+                            <option value={lang}>
+                                {langName} (no dialect)
                             </option>
-                        ))}
-                    </select>
-                </p>
-                <p>
-                    <label htmlFor="text-voice-family">
-                        with CSS voice-family (optional)
-                    </label>{' '}
-                    <input
-                        id="text-voice-family"
-                        type="text"
-                        list="voice-family-examples"
-                        spellCheck={false}
-                        value={voiceFamily}
-                        onChange={(e) => setVoiceFamily(e.target.value)}
-                    />
-                    <datalist id="voice-family-examples">
-                        {[
-                            'female',
-                            'male',
-                            'child female',
-                            'child male',
-                            ...voices.map((v) => `"${v.name}"`),
-                        ].map((example) => (
-                            <option key={example} value={example} />
-                        ))}
-                    </datalist>
-                </p>
-                <p>
-                    is read by:{' '}
-                    <output htmlFor="default-voice text-dialect text-voice-family">
-                        {typeof readBy === 'string' ? (
-                            readBy
+                            {dialects.map((d) => (
+                                <option key={d} value={d}>
+                                    {languageName(d)}
+                                </option>
+                            ))}
+                        </select>
+                    </p>
+                    <div>
+                        <label htmlFor="text-voice-family">
+                            CSS Speech voice-family (optional):
+                        </label>{' '}
+                        <input
+                            id="text-voice-family"
+                            type="text"
+                            spellCheck={false}
+                            value={voiceFamilyDraft}
+                            onChange={(e) =>
+                                setVoiceFamilyDraft(e.target.value)
+                            }
+                            onBlur={commitVoiceFamily}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') commitVoiceFamily()
+                            }}
+                            aria-invalid={!families}
+                            aria-describedby={
+                                families
+                                    ? 'voice-family-hint'
+                                    : 'voice-used voice-family-hint'
+                            }
+                        />
+                        <p id="voice-family-hint">
+                            For example: female, child male, or a full voice
+                            name in quotes. Press Enter to apply.
+                        </p>
+                    </div>
+                    {/* the whole sentence, so that it changes, and is
+                        announced, with every choice */}
+                    <output
+                        id="voice-used"
+                        htmlFor="default-voice text-dialect text-voice-family"
+                    >
+                        {!families ? (
+                            `Not a valid voice-family value: ${voiceFamily}`
+                        ) : !ttsVoices ? (
+                            'Voices are still loading.'
                         ) : (
                             <>
-                                <b>{voiceDisplayName(readBy)}</b>
-                                {!isPreferred(readBy) &&
-                                    ' (not one of your preferred voices)'}
+                                {textLangName} text
+                                {voiceFamily &&
+                                    ` with voice-family ${voiceFamily}`}{' '}
+                                is read by{' '}
+                                {readBy ? (
+                                    <>
+                                        <b>{voiceDisplayName(readBy)}</b>
+                                        {!isPreferred(readBy) &&
+                                            ' (not one of your preferred voices)'}
+                                    </>
+                                ) : (
+                                    'a voice chosen by Pipeline'
+                                )}
+                                .
                             </>
                         )}
                     </output>
-                </p>
-            </section>
+                </section>
+            )}
         </div>
     )
 }

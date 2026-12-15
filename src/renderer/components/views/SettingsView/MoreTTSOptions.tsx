@@ -281,7 +281,10 @@ export function MoreTTSOptions({
                         )?.value ?? ''
                     }
                 >
+                    <option value="">Default</option>
                     <option value="32">32 kbps</option>
+                    <option value="48">48 kbps</option>
+                    <option value="64">64 kbps</option>
                     <option value="96">96 kbps</option>
                     <option value="128">128 kbps</option>
                     <option value="160">160 kbps</option>

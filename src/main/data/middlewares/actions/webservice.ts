@@ -29,6 +29,7 @@ import {
 import { getPipelineInstance } from '../../instance'
 import { AbortError } from 'node-fetch'
 import { GetStateFunction } from 'shared/types/store'
+import { cloudEngineIds } from 'shared/constants'
 import { PayloadAction } from '@reduxjs/toolkit'
 import { propertiesXmlToJson } from 'shared/parser/pipelineXmlConverter/propertiesXmlToJson'
 
@@ -164,9 +165,10 @@ function syncAdminProperties(
         }
     })
     dispatch(setProperties({ values: properties_, sendToAPI: false }))
-    // For engines the user has explicitly disconnected, send
-    // empty credentials + enabled=false to prevent the engine
-    // from auto-reconnecting using its persisted state
+    // For engines the user has explicitly disconnected (or, for local
+    // engines, turned off), send enabled=false to prevent the engine from
+    // auto-reconnecting using its persisted state. Cloud engines also get
+    // empty credentials; local engines keep their options.
     const ttsEnginesConnected =
         getState().settings.ttsConfig.ttsEnginesConnected
     const ttsEngineProperties =
@@ -175,7 +177,12 @@ function syncAdminProperties(
     for (const [engineId, isConnected] of Object.entries(ttsEnginesConnected)) {
         if (!isConnected) {
             ttsEngineProperties
-                .filter((p) => p.key.startsWith(engineId))
+                .filter(
+                    (p) =>
+                        cloudEngineIds.includes(engineId) &&
+                        p.key.startsWith(engineId + '.') &&
+                        !p.key.endsWith('.enabled')
+                )
                 .forEach((p) =>
                     disconnectProps.push({
                         name: p.key,

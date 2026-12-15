@@ -19,6 +19,12 @@ import {
 } from 'shared/types'
 import { GetStateFunction } from 'shared/types/store'
 
+// Properties that connect or disconnect a TTS engine: its credentials
+// (e.g. org.daisy.pipeline.tts.google.apikey) and its enabled switch
+const isTtsConnectionProperty = (name: string) =>
+    name.indexOf('.tts.') >= 0 &&
+    (name.indexOf('key') >= 0 || name.endsWith('.enabled'))
+
 export function setProperties(
     action: PayloadAction<any>,
     dispatch,
@@ -42,10 +48,24 @@ export function setProperties(
     // change the corresponding TTS engine state (pipeline.state.ttsEnginesStates)
     // to { connected = false, message = 'Connecting...' }
     for (const prop of newProperties) {
-        if (prop.name.indexOf('.tts.') >= 0 && prop.name.indexOf('key') >= 0) {
+        if (isTtsConnectionProperty(prop.name)) {
             const engineKey = prop.name.split('.').slice(-2)[0]
+            // sent along with the credentials when connecting a cloud
+            // engine: the credentials already set the state
+            const status = ttsEnginesStatesStart[engineKey]?.status
+            if (
+                prop.name.endsWith('.enabled') &&
+                (status === 'connecting' || status === 'disconnecting')
+            ) {
+                continue
+            }
+            // enabled=false turns an engine off, like an empty key
+            const value =
+                prop.name.endsWith('.enabled') && prop.value === 'false'
+                    ? ''
+                    : prop.value
             if (ttsEnginesStatesStart[engineKey] === undefined) {
-                if (prop.value === '') {
+                if (value === '') {
                     // empty key provided, no connection
                     ttsEnginesStatesStart[engineKey] = {
                         status: 'disabled',
@@ -61,7 +81,7 @@ export function setProperties(
                 switch (ttsEnginesStatesStart[engineKey].status) {
                     case 'available':
                     case 'connecting':
-                        if (prop.value === '') {
+                        if (value === '') {
                             // key removal
                             ttsEnginesStatesStart[engineKey] = {
                                 status: 'disconnecting',
@@ -78,7 +98,7 @@ export function setProperties(
                     case 'disabled':
                     case 'disconnecting':
                     default:
-                        if (prop.value !== '') {
+                        if (value !== '') {
                             // new key provided for connection
                             ttsEnginesStatesStart[engineKey] = {
                                 status: 'connecting',
@@ -128,15 +148,12 @@ export function setProperties(
         //.then(() => pipelineAPI.fetchProperties()(webservice))
         .then(() => {
             // If voices list is not yet initialised
-            // or any of the properties updated is a TTS engine key
-            // property, reload voices list when properties are set
+            // or any of the properties updated is a TTS engine key or
+            // enabled property, reload voices list when properties are set
             if (
                 getState().pipeline.ttsVoices == null ||
-                newProperties.find(
-                    (p) =>
-                        p.name.indexOf('.tts.') >= 0 &&
-                        p.name.indexOf('key') >= 0
-                ) !== undefined
+                newProperties.find((p) => isTtsConnectionProperty(p.name)) !==
+                    undefined
             ) {
                 //console.log('reset voices')
                 pipelineAPI

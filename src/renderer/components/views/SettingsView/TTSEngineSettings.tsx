@@ -73,6 +73,29 @@ export function TTSEngineSettings({
         pipeline.ttsVoices?.filter((v) => v.engine == engineKey).length ?? 0
     const supportsSpeechRate = engineState?.features?.includes('speech-rate')
 
+    // Local engines turn on by themselves when found (e.g. eSpeak from
+    // Homebrew): let the user turn one off. Saved as not connected, so the
+    // app sends enabled=false again whenever the engine starts.
+    const enabledName = engineId + '.enabled'
+    const savedConnected = (ttsEnginesConnected as Record<string, boolean>)?.[
+        engineId
+    ]
+    const engineOn =
+        savedConnected ?? pipeline.properties?.[enabledName]?.value !== 'false'
+    const canToggle = canEdit(enabledName) && !engineNotReady
+    const adminOnly = !disabled && !canEdit(enabledName)
+    const engineOff = !isCloud && !engineOn
+    const toggleEngine = (on: boolean) => {
+        if (!canToggle) return
+        App.store.dispatch(
+            setProperties({
+                values: [{ name: enabledName, value: on ? 'true' : 'false' }],
+                sendToAPI: true,
+            })
+        )
+        onChangeTtsEngineConnected(engineId, on, ttsEngineProperties)
+    }
+
     // Engine options, as exposed by the engine (admin properties)
     const options: EngineProperty[] = Object.values(
         (pipeline.properties ?? {}) as { [key: string]: EngineProperty }
@@ -183,93 +206,128 @@ export function TTSEngineSettings({
         <div className="tts-engine-settings">
             <h2>{engineName}</h2>
             <EngineScopeNote />
-
-            <section aria-labelledby="tts-engine-status">
-                <h3 id="tts-engine-status">
-                    {isCloud ? 'Connection' : 'Status'}
-                </h3>
-                {isCloud ? (
-                    <div className="tts-engines">
-                        <TTSEngines
-                            key={engineId}
-                            onlyEngine={engineId}
-                            ttsEngineProperties={ttsEngineProperties}
-                            ttsEnginesConnected={ttsEnginesConnected}
-                            disabled={disabled}
-                            onChangeTtsEngineProperties={
-                                onChangeTtsEngineProperties
-                            }
-                            onChangeTtsEngineConnected={
-                                onChangeTtsEngineConnected
+            {!isCloud && (
+                <>
+                    <div className="field">
+                        <label htmlFor="tts-engine-on">Use {engineName}</label>
+                        <input
+                            type="checkbox"
+                            id="tts-engine-on"
+                            checked={engineOn}
+                            disabled={!canToggle}
+                            onChange={(e) => toggleEngine(e.target.checked)}
+                            aria-describedby={
+                                adminOnly ? 'tts-engine-on-info' : undefined
                             }
                         />
                     </div>
-                ) : engineNotReady ? (
-                    <p>Starting Pipeline engine...</p>
-                ) : (
-                    <>
-                        <div
-                            className={`engine-status ${engineState?.status ?? ''}`}
-                        >
-                            {TTSEngineStatusIcon(engineState?.status, {
-                                width: 20,
-                                height: 20,
-                            })}
-                            <span>
-                                {statusLabel[engineState?.status] ?? 'Unknown'}
-                            </span>
+                    {adminOnly && (
+                        <p className="info" id="tts-engine-on-info">
+                            Only the engine administrator can change this.
+                        </p>
+                    )}
+                </>
+            )}
+
+            {/* the rest is grayed out while a local engine is turned off */}
+            <fieldset className="engine-settings-body" disabled={engineOff}>
+                <section aria-labelledby="tts-engine-status">
+                    <h3 id="tts-engine-status">
+                        {isCloud ? 'Connection' : 'Status'}
+                    </h3>
+                    {isCloud ? (
+                        <div className="tts-engines">
+                            <TTSEngines
+                                key={engineId}
+                                onlyEngine={engineId}
+                                ttsEngineProperties={ttsEngineProperties}
+                                ttsEnginesConnected={ttsEnginesConnected}
+                                disabled={disabled}
+                                onChangeTtsEngineProperties={
+                                    onChangeTtsEngineProperties
+                                }
+                                onChangeTtsEngineConnected={
+                                    onChangeTtsEngineConnected
+                                }
+                            />
                         </div>
-                        {engineState?.message &&
-                            engineState.status != 'available' && (
-                                <details>
-                                    <summary>Details</summary>
-                                    <pre>{engineState.message}</pre>
+                    ) : engineNotReady ? (
+                        <p>Starting Pipeline engine...</p>
+                    ) : (
+                        <>
+                            <div
+                                className={`engine-status ${
+                                    engineOff
+                                        ? 'disabled'
+                                        : (engineState?.status ?? '')
+                                }`}
+                            >
+                                {TTSEngineStatusIcon(
+                                    engineOff
+                                        ? 'disabled'
+                                        : engineState?.status,
+                                    { width: 20, height: 20 }
+                                )}
+                                <span>
+                                    {engineOff
+                                        ? 'Turned off'
+                                        : (statusLabel[engineState?.status] ??
+                                          'Unknown')}
+                                </span>
+                            </div>
+                            {!engineOff &&
+                                engineState?.message &&
+                                engineState.status != 'available' && (
+                                    <details>
+                                        <summary>Details</summary>
+                                        <pre>{engineState.message}</pre>
+                                    </details>
+                                )}
+                            <p className="info">
+                                This engine runs on this computer and needs no
+                                account or credentials.
+                            </p>
+                        </>
+                    )}
+                    <p className="info">
+                        {voiceCount > 0
+                            ? `${voiceCount} voice${
+                                  voiceCount == 1 ? '' : 's'
+                              } available.`
+                            : 'No voices available from this engine.'}{' '}
+                        {supportsSpeechRate &&
+                            'Supports the speech rate set under Options.'}
+                    </p>
+                </section>
+
+                <section aria-labelledby="tts-engine-options">
+                    <h3 id="tts-engine-options">Options</h3>
+                    {disabled ? (
+                        <p className="info">
+                            This engine doesn't let the app change its options.
+                            Ask the engine's administrator.
+                        </p>
+                    ) : options.length == 0 ? (
+                        <p className="info">
+                            {engineNotReady
+                                ? 'Options will be available once the engine has started.'
+                                : 'This engine has no specific options.'}
+                        </p>
+                    ) : (
+                        <>
+                            {mainOptions.map(renderOption)}
+                            {advancedOptions.length > 0 && (
+                                <details className="advanced-tts-options">
+                                    <summary>Advanced</summary>
+                                    <div className="advanced-tts-fields">
+                                        {advancedOptions.map(renderOption)}
+                                    </div>
                                 </details>
                             )}
-                        <p className="info">
-                            This engine runs on this computer and needs no
-                            account or credentials.
-                        </p>
-                    </>
-                )}
-                <p className="info">
-                    {voiceCount > 0
-                        ? `${voiceCount} voice${
-                              voiceCount == 1 ? '' : 's'
-                          } available.`
-                        : 'No voices available from this engine.'}{' '}
-                    {supportsSpeechRate &&
-                        'Supports the speech rate set under Options.'}
-                </p>
-            </section>
-
-            <section aria-labelledby="tts-engine-options">
-                <h3 id="tts-engine-options">Options</h3>
-                {disabled ? (
-                    <p className="info">
-                        This engine doesn't let the app change its options.
-                        Ask the engine's administrator.
-                    </p>
-                ) : options.length == 0 ? (
-                    <p className="info">
-                        {engineNotReady
-                            ? 'Options will be available once the engine has started.'
-                            : 'This engine has no specific options.'}
-                    </p>
-                ) : (
-                    <>
-                        {mainOptions.map(renderOption)}
-                        {advancedOptions.length > 0 && (
-                            <details className="advanced-tts-options">
-                                <summary>Advanced</summary>
-                                <div className="advanced-tts-fields">
-                                    {advancedOptions.map(renderOption)}
-                                </div>
-                            </details>
-                        )}
-                    </>
-                )}
-            </section>
+                        </>
+                    )}
+                </section>
+            </fieldset>
         </div>
     )
 }

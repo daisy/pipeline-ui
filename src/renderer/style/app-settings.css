@@ -601,6 +601,21 @@
         flex-direction: column;
         gap: 1.5rem;
 
+        /* status and options; grayed out while a local engine is off */
+        fieldset.engine-settings-body {
+            border: none;
+            margin: 0;
+            padding: 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+
+            &:disabled {
+                opacity: 0.6;
+            }
+        }
+
         section {
             display: flex;
             flex-direction: column;

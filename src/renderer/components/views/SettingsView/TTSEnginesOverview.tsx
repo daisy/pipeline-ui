@@ -1,6 +1,7 @@
 import { TTSEngineStatusIcon } from 'renderer/components/Widgets/SvgIcons'
 import { useWindowStore } from 'renderer/store'
 import { PipelineStatus } from 'shared/types'
+import { cloudEngineIds } from 'shared/constants'
 import { ttsEngineFallbackNames, ttsEngineSection } from './types'
 
 export function TTSEnginesOverview({
@@ -10,7 +11,15 @@ export function TTSEnginesOverview({
     engineKeys: string[]
     onSelectSection: (section: string) => void
 }) {
-    const { pipeline } = useWindowStore()
+    const { pipeline, settings } = useWindowStore()
+    // local engines the user turned off (see TTSEngineSettings)
+    const isOff = (key: string) => {
+        const id = 'org.daisy.pipeline.tts.' + key
+        return (
+            !cloudEngineIds.includes(id) &&
+            settings.ttsConfig?.ttsEnginesConnected?.[id] === false
+        )
+    }
     const engineNotReady = pipeline.status !== PipelineStatus.RUNNING
     const statusLabel = {
         available: 'Available',
@@ -40,6 +49,7 @@ export function TTSEnginesOverview({
                 <tbody>
                     {engineKeys.map((key) => {
                         const state = pipeline.ttsEnginesStates?.[key]
+                        const status = isOff(key) ? 'disabled' : state?.status
                         const voices =
                             pipeline.ttsVoices?.filter((v) => v.engine == key)
                                 .length ?? 0
@@ -60,17 +70,17 @@ export function TTSEnginesOverview({
                                             key}
                                     </button>
                                 </th>
-                                <td
-                                    className={`engine-status ${state?.status ?? ''}`}
-                                >
+                                <td className={`engine-status ${status ?? ''}`}>
                                     <span className="status">
-                                        {TTSEngineStatusIcon(state?.status, {
+                                        {TTSEngineStatusIcon(status, {
                                             width: 16,
                                             height: 16,
                                         })}
                                         <span>
-                                            {statusLabel[state?.status] ??
-                                                'Unknown'}
+                                            {isOff(key)
+                                                ? 'Turned off'
+                                                : (statusLabel[status] ??
+                                                  'Unknown')}
                                         </span>
                                     </span>
                                 </td>

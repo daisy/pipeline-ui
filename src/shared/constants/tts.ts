@@ -13,3 +13,6 @@ export const cloudEngineIds = [
     'org.daisy.pipeline.tts.google',
     'org.daisy.pipeline.tts.aws',
 ]
+
+// Fuzzy voice matching (#438)
+export const TTS_FUZZY_PROPERTY = 'org.daisy.pipeline.tts.fuzzy'

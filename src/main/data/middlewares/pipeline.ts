@@ -80,6 +80,7 @@ export function pipelineMiddleware({ getState, dispatch }) {
                     dispatch(setTtsConfig(updated.ttsConfig))
                     dispatch(save())
                 }
+                actions.fetchFuzzyProperty(dispatch, getState)
                 break
             }
             default:

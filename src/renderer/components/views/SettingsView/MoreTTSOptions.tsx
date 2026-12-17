@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { propertyScope, setProperties } from 'shared/data/slices/pipeline'
 import { useWindowStore } from 'renderer/store'
+import { TTS_FUZZY_PROPERTY } from 'shared/constants'
 import { TtsEngineState } from 'shared/types'
 import { SingleFileInput } from 'renderer/components/Widgets/SingleFileInput'
 import { X } from 'renderer/components/Widgets/SvgIcons'
@@ -10,7 +11,6 @@ const { App } = window
 const TTS_TIMEOUT_TOLERANCE_PROPERTY =
     'org.daisy.pipeline.tts.timeout.tolerance'
 const DEFAULT_TTS_TIMEOUT_TOLERANCE = '1.0'
-const TTS_FUZZY_PROPERTY = 'org.daisy.pipeline.tts.fuzzy'
 const DEFAULT_TTS_FUZZY = 'true'
 
 // Clone operation to ensure the full array is copied and avoid

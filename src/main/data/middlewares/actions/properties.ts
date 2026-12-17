@@ -1,11 +1,15 @@
 import { PayloadAction } from '@reduxjs/toolkit'
-import { info } from 'electron-log'
+import { error, info } from 'electron-log'
 import { pipelineAPI } from 'main/data/apis/pipeline'
 import {
     selectCanSetProperties,
+    selectCanUseAdminEndpoints,
+    selectClientCapability,
     selectPropertyScope,
     selectWebservice,
     selectProperties,
+    setClientCapability,
+    setProperties as setPropertiesAction,
     setTtsEngineState,
     setTtsVoices,
     setOcrServicesState,
@@ -18,6 +22,8 @@ import {
     TtsVoice,
 } from 'shared/types'
 import { GetStateFunction } from 'shared/types/store'
+import { TTS_FUZZY_PROPERTY } from 'shared/constants'
+import { propertiesXmlToJson } from 'shared/parser/pipelineXmlConverter/propertiesXmlToJson'
 
 // Properties that connect or disconnect a TTS engine: its credentials
 // (e.g. org.daisy.pipeline.tts.google.apikey) and its enabled switch
@@ -281,6 +287,42 @@ export function setProperties(
                 await refreshOcrServicesStates(dispatch, getState, webservice)
             }
         })
+}
+
+/**
+ * The engine only lists the fuzzy voice matching property (#438) once /voices
+ * has been requested, so it is missing from the properties read at startup:
+ * read it after the voices are loaded.
+ */
+export async function fetchFuzzyProperty(dispatch, getState: GetStateFunction) {
+    const scope = selectCanUseAdminEndpoints(getState()) ? 'admin' : 'client'
+    try {
+        const response = await pipelineAPI.requestProperties(scope)(
+            selectWebservice(getState())
+        )
+        // refused, or an engine without per-client properties
+        if (response.status >= 400) return
+        const fuzzy = propertiesXmlToJson(await response.text()).find(
+            (p) => p?.name === TTS_FUZZY_PROPERTY
+        )
+        if (!fuzzy) return // older engine
+        const capability = selectClientCapability(getState())
+        const clientProperties = capability.clientProperties ?? []
+        if (
+            scope === 'client' &&
+            !clientProperties.includes(TTS_FUZZY_PROPERTY)
+        ) {
+            dispatch(
+                setClientCapability({
+                    ...capability,
+                    clientProperties: [...clientProperties, TTS_FUZZY_PROPERTY],
+                })
+            )
+        }
+        dispatch(setPropertiesAction({ values: [fuzzy], sendToAPI: false }))
+    } catch (e) {
+        error('Could not fetch the fuzzy voice matching property', e)
+    }
 }
 
 /**

@@ -95,9 +95,6 @@ export function AboutView({ title }) {
             ? `log level: ${settings.logLevel}`
             : null,
         BUILD_ENABLE_OCR ? 'with OCR support (dev only)' : null,
-        BUILD_ENABLE_EXTERNAL_ENGINE
-            ? 'with external engine support'
-            : null,
     ].filter(Boolean)
     document.title = title
     let closeAboutBox = () => {

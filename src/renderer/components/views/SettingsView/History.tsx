@@ -8,7 +8,11 @@ import {
 const { App } = window
 
 export function History({ newSettings }) {
-    let clearHistory = () => {
+    let clearHistory = async () => {
+        const confirmed = await App.showMessageBoxYesNo(
+            'Are you sure you want to clear the script and option history? This cannot be undone.'
+        )
+        if (!confirmed) return
         App.store.dispatch(setScriptFrequency([]))
         App.store.dispatch(setLastUsedScriptOptionOverrides([]))
         App.store.dispatch(save())

@@ -1,3 +1,4 @@
+import { useWindowStore } from 'renderer/store'
 import {
     save,
     setLastUsedScriptOptionOverrides,
@@ -8,6 +9,12 @@ import {
 const { App } = window
 
 export function History({ newSettings }) {
+    // the live settings, so that the button follows changes in the history
+    const { settings } = useWindowStore()
+    const hasHistory =
+        settings.scriptFrequency?.length > 0 ||
+        settings.lastUsedScriptOptionOverrides?.length > 0
+
     let clearHistory = async () => {
         const confirmed = await App.showMessageBoxYesNo(
             'Are you sure you want to clear the script and option history? This cannot be undone.'
@@ -51,7 +58,11 @@ export function History({ newSettings }) {
                 />
             </div>
 
-            <button type="button" onClick={(e) => clearHistory()}>
+            <button
+                type="button"
+                disabled={!hasHistory}
+                onClick={(e) => clearHistory()}
+            >
                 Clear script and option history
             </button>
         </>

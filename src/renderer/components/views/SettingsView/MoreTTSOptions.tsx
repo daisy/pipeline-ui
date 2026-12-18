@@ -270,6 +270,14 @@ export function MoreTTSOptions({
                 <label htmlFor="bitrate">MP3 bitrate</label>
                 <select
                     id="bitrate"
+                    aria-describedby={
+                        engineProperties.find(
+                            (prop) =>
+                                prop.key == 'org.daisy.pipeline.tts.mp3.bitrate'
+                        )?.value
+                            ? undefined
+                            : 'bitrate-default-info'
+                    }
                     disabled={disabled}
                     onChange={(e) =>
                         onSelectChange(e, 'org.daisy.pipeline.tts.mp3.bitrate')
@@ -292,6 +300,14 @@ export function MoreTTSOptions({
                     <option value="256">256 kbps</option>
                     <option value="320">320 kbps</option>
                 </select>
+                {!engineProperties.find(
+                    (prop) => prop.key == 'org.daisy.pipeline.tts.mp3.bitrate'
+                )?.value && (
+                    <p className="info" id="bitrate-default-info">
+                        The encoder chooses the bitrate based on each voice's
+                        sample rate.
+                    </p>
+                )}
             </div>
             <div className="field">
                 <label htmlFor="lexicon-select">Choose a lexicon:</label>

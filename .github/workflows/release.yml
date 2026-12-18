@@ -369,7 +369,7 @@ jobs:
             exit 1
           fi
           for file in "${files[@]}"; do
-            asset="$ASSET_DIR/daisy-pipeline-${RELEASE_VERSION}-experimental-win.exe"
+            asset="$ASSET_DIR/daisy-pipeline-setup-${RELEASE_VERSION}-experimental-win.exe"
             cp "$file" "$asset"
             gh release upload "$RELEASE_TAG" "$asset" --repo "$GITHUB_REPOSITORY" --clobber
           done

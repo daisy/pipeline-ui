@@ -13,6 +13,7 @@ interface MultiFileInputProps extends FileInputProps {
 // a list of files with a browse button
 const MultiFileInput: React.FC<MultiFileInputProps> = ({
     elemId,
+    fieldLabelId,
     mediaType = ['*'],
     onChange,
     allowFile = true,
@@ -48,6 +49,7 @@ const MultiFileInput: React.FC<MultiFileInputProps> = ({
         <div className="multi-file-input">
             <FileInput
                 elemId={elemId}
+                fieldLabelId={fieldLabelId}
                 allowFile={allowFile}
                 allowFolder={allowFolder}
                 mediaType={mediaType}

@@ -33,6 +33,7 @@ export function formFieldFactory(
             return (
                 <MultiFileInput
                     elemId={controlId}
+                    fieldLabelId={`${controlId}-label`}
                     allowFile={allowFile}
                     allowFolder={allowFolder}
                     initialValue={initialValue}
@@ -54,6 +55,7 @@ export function formFieldFactory(
                 return (
                     <SingleFileInput
                         elemId={controlId}
+                        fieldLabelId={`${controlId}-label`}
                         allowFile={allowFile}
                         allowFolder={allowFolder}
                         mediaType={item.mediaType}

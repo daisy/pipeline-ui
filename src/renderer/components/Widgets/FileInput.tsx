@@ -5,6 +5,7 @@ const { App } = window
 
 interface FileInputProps {
     elemId: string
+    fieldLabelId?: string
     mediaType?: string[]
     allowFile?: boolean
     allowFolder?: boolean
@@ -20,6 +21,7 @@ interface FileInputProps {
 // a browse button
 const FileInput: React.FC<FileInputProps> = ({
     elemId,
+    fieldLabelId,
     mediaType = ['*'],
     allowFile = true,
     allowFolder = false,
@@ -44,12 +46,16 @@ const FileInput: React.FC<FileInputProps> = ({
         }
     }
 
+    // Read the visible action first, followed by the field caption.
+    const labelledBy = fieldLabelId ? `${elemId} ${fieldLabelId}` : undefined
+
     return (
         <button
             type="button"
             className="file-browse-button"
             onClick={onBrowse}
             id={elemId}
+            aria-labelledby={labelledBy}
         >
             {label}
         </button>

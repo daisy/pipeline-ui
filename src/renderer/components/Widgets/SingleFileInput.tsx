@@ -8,6 +8,7 @@ const { App } = window
 // a text input field with a browse button
 const SingleFileInput: React.FC<FileInputProps> = ({
     elemId,
+    fieldLabelId,
     mediaType = ['*'],
     onChange,
     allowFile = true,
@@ -42,6 +43,7 @@ const SingleFileInput: React.FC<FileInputProps> = ({
         <div className="single-file-input">
             <FileInput
                 elemId={elemId}
+                fieldLabelId={fieldLabelId}
                 allowFile={allowFile}
                 allowFolder={allowFolder}
                 allowMultiSelections={false}
